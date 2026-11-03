@@ -473,6 +473,7 @@ describe("Agenda2Calendario — tarefas das fichas (quick 261103-j1v)", () => {
     )
 
     expect(await screen.findByText("ficha-aberta:c1")).toBeInTheDocument()
-    expect(screen.queryByText("Padaria Sol")).not.toBeInTheDocument()
+    // O diálogo do dia fechou antes de a ficha abrir (não ficam empilhados).
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 })

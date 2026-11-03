@@ -17,8 +17,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   agruparPorDataAgenda2,
+  ehTarefaDoCliente,
   intervaloVisivelAgenda2,
   itensDoDiaAgenda2,
+  MSG_TAREFAS_NAO_CARREGARAM,
   type Agenda2Item,
 } from "@/lib/agenda2/itens"
 import {
@@ -46,9 +48,11 @@ const MSG_CARREGAR_CALENDARIO =
  * segunda), a extração do intervalo em DOIS TEXTOS para as dependências do
  * efeito e a guarda `cancelled` contra resposta atrasada.
  *
- * O que foi REMOVIDO: a segunda leitura (histórico) e a mescla de duas fontes
- * — a Agenda 2 tem uma tabela só, então há uma leitura só —, a ficha de
- * cliente e a janela de conclusão com resumo.
+ * O que foi REMOVIDO: a segunda leitura (histórico) e a janela de conclusão com
+ * resumo. A mescla das duas fontes (visitas manuais + tarefas das fichas) fica
+ * na Server Action; a ficha de cliente deixou de ser "removida" (quick
+ * 261103-j1v): abre pelo botão "Abrir ficha" das tarefas do cliente, via
+ * `onAbrirFicha`, e quem a renderiza é a tela (Agenda2List).
  *
  * O que MUDOU (decisões da Fase 32):
  * - Lê só o período VISÍVEL (`intervaloVisivelAgenda2`, ROADMAP nota (e)):
@@ -62,6 +66,14 @@ const MSG_CARREGAR_CALENDARIO =
  * - `showResponsavel` (Supervisor vendo todos, calculado em Agenda2List) vai
  *   também para Semana e Mês, que mostram o nome do vendedor no chip (quick
  *   261006-fjt); é reflexo visual, a fronteira continua sendo a RLS.
+ *
+ * Quick 261103-j1v: o período lido já traz também as tarefas com data das
+ * fichas. Se só a leitura das tarefas falhar (`tarefasFalharam`), a grade
+ * continua com as visitas manuais e aparece, acima dela, o aviso "Tarefas do
+ * cliente não carregaram." com "Tentar novamente" — cada visão fala da SUA
+ * leitura (o aviso da Lista é da Lista). No diálogo do dia, "Concluir" de uma
+ * tarefa age ali mesmo (não abre janela) e "Abrir ficha" fecha o diálogo antes
+ * de abrir a ficha (a ficha é um painel modal, não pode ficar empilhada).
  *
  * Recarga SEM PISCAR: quando `reloadKey` muda (a tela concluiu/editou/apagou),
  * os itens do período atual continuam na tela até a resposta nova chegar. O
@@ -82,6 +94,7 @@ export function Agenda2Calendario({
   onApagar,
   onConcluir,
   onDesmarcar,
+  onAbrirFicha,
   now = new Date(),
 }: {
   visao: AgendaVisao
@@ -95,12 +108,15 @@ export function Agenda2Calendario({
   onApagar: (item: Agenda2Item) => void
   onConcluir: (item: Agenda2Item) => void
   onDesmarcar: (item: Agenda2Item) => void
+  /** Abre a ficha do cliente de uma tarefa do cliente (opcional). */
+  onAbrirFicha?: (item: Agenda2Item) => void
   now?: Date
 }) {
   const [referencia, setReferencia] = useState(now)
   const [carregado, setCarregado] = useState<{
     chave: string
     itens: Agenda2Item[]
+    tarefasFalharam: boolean
   } | null>(null)
   const [falhouChave, setFalhouChave] = useState<string | null>(null)
   const [tentativa, setTentativa] = useState(0)
@@ -136,7 +152,11 @@ export function Agenda2Calendario({
         return
       }
 
-      setCarregado({ chave: chaveDaChamada, itens: result.data })
+      setCarregado({
+        chave: chaveDaChamada,
+        itens: result.data,
+        tarefasFalharam: result.tarefasFalharam === true,
+      })
     })
 
     return () => {
@@ -148,6 +168,9 @@ export function Agenda2Calendario({
     () => (carregado?.chave === chave ? carregado.itens : null),
     [carregado, chave]
   )
+  // Aviso do calendário: só quando o período ATUAL foi lido com a marca.
+  const tarefasFalharam =
+    carregado?.chave === chave && carregado.tarefasFalharam
 
   // D-30: estreitamento local, nunca permissão. Nenhum filtro de visibilidade
   // da Lista aqui (D-28).
@@ -190,8 +213,15 @@ export function Agenda2Calendario({
   }
 
   function handleConcluirDoDialogo(item: Agenda2Item) {
-    setDiaDialogo(null)
+    // Tarefa do cliente conclui direto (sem janela): age ali mesmo, o diálogo
+    // continua aberto, como Desmarcar. Visita manual abre a janela da tela.
+    if (!ehTarefaDoCliente(item)) setDiaDialogo(null)
     onConcluir(item)
+  }
+
+  function handleAbrirFichaDoDialogo(item: Agenda2Item) {
+    setDiaDialogo(null)
+    onAbrirFicha?.(item)
   }
 
   function renderCorpo() {
@@ -218,32 +248,57 @@ export function Agenda2Calendario({
       return <Skeleton className="h-96 w-full" />
     }
 
+    const aviso = tarefasFalharam ? (
+      <div
+        role="status"
+        data-slot="agenda2-aviso-tarefas"
+        className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/30 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+      >
+        <span>{MSG_TAREFAS_NAO_CARREGARAM}</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setTentativa((n) => n + 1)}
+        >
+          Tentar novamente
+        </Button>
+      </div>
+    ) : null
+
     if (modo === "mes") {
       return (
-        <Agenda2CalendarioMes
-          referencia={referencia}
-          porData={porData}
-          onSelecionarDia={setDiaDialogo}
-          now={now}
-          showResponsavel={showResponsavel}
-        />
+        <div className="flex flex-col gap-3">
+          {aviso}
+          <Agenda2CalendarioMes
+            referencia={referencia}
+            porData={porData}
+            onSelecionarDia={setDiaDialogo}
+            now={now}
+            showResponsavel={showResponsavel}
+          />
+        </div>
       )
     }
 
     if (modo === "semana") {
       return (
-        <Agenda2CalendarioSemana
-          referencia={referencia}
-          porData={porData}
-          onSelecionarDia={setDiaDialogo}
-          now={now}
-          showResponsavel={showResponsavel}
-        />
+        <div className="flex flex-col gap-3">
+          {aviso}
+          <Agenda2CalendarioSemana
+            referencia={referencia}
+            porData={porData}
+            onSelecionarDia={setDiaDialogo}
+            now={now}
+            showResponsavel={showResponsavel}
+          />
+        </div>
       )
     }
 
     return (
       <div className="flex flex-col gap-3">
+        {aviso}
         <h2 className="text-base font-semibold">{rotulo}</h2>
         <Agenda2CalendarioDia
           itens={itensDoDiaAgenda2(porData, referencia)}
@@ -254,6 +309,7 @@ export function Agenda2Calendario({
           onApagar={onApagar}
           onConcluir={onConcluir}
           onDesmarcar={onDesmarcar}
+          onAbrirFicha={onAbrirFicha}
           now={now}
         />
       </div>
@@ -298,6 +354,7 @@ export function Agenda2Calendario({
               onApagar={handleApagarDoDialogo}
               onConcluir={handleConcluirDoDialogo}
               onDesmarcar={onDesmarcar}
+              onAbrirFicha={onAbrirFicha ? handleAbrirFichaDoDialogo : undefined}
               now={now}
             />
           </DialogContent>
