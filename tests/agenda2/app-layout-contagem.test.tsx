@@ -15,11 +15,15 @@ import { TooltipProvider } from "@/components/ui/tooltip"
  * único selo da Agenda no menu (o da tela nova) e que uma falha na
  * contagem nunca derruba a área logada.
  */
-const { getAgendaPendentesCountMock, getAgenda2PendentesCountMock } =
-  vi.hoisted(() => ({
-    getAgendaPendentesCountMock: vi.fn(),
-    getAgenda2PendentesCountMock: vi.fn(),
-  }))
+const {
+  getAgendaPendentesCountMock,
+  getAgenda2PendentesCountMock,
+  getTarefasClientePendentesCountMock,
+} = vi.hoisted(() => ({
+  getAgendaPendentesCountMock: vi.fn(),
+  getAgenda2PendentesCountMock: vi.fn(),
+  getTarefasClientePendentesCountMock: vi.fn(),
+}))
 
 vi.mock("next/navigation", () => ({
   redirect: vi.fn(),
@@ -51,6 +55,12 @@ vi.mock("@/lib/supabase/queries/agenda2", () => ({
   getAgenda2PendentesCount: getAgenda2PendentesCountMock,
 }))
 
+// Quick 261103-j1v: contagem das tarefas das fichas (dublê acrescentado DE
+// PROPÓSITO; padrão 0 no beforeEach, então os três casos antigos valem iguais).
+vi.mock("@/lib/supabase/queries/agenda2Tarefas", () => ({
+  getTarefasClientePendentesCount: getTarefasClientePendentesCountMock,
+}))
+
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     auth: { signOut: vi.fn() },
@@ -69,6 +79,8 @@ async function renderLayout() {
 beforeEach(() => {
   getAgendaPendentesCountMock.mockReset()
   getAgenda2PendentesCountMock.mockReset()
+  getTarefasClientePendentesCountMock.mockReset()
+  getTarefasClientePendentesCountMock.mockResolvedValue(0)
 })
 
 describe("AppLayout - um único selo da Agenda no menu (Fase 31 + quick 261005-ei4)", () => {
@@ -112,5 +124,38 @@ describe("AppLayout - um único selo da Agenda no menu (Fase 31 + quick 261005-e
       screen.getByLabelText("Agenda, 3 itens pendentes")
     ).toBeInTheDocument()
     expect(getAgendaPendentesCountMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("AppLayout - selo soma visitas manuais e tarefas das fichas (quick 261103-j1v)", () => {
+  it("soma: manual 3 + tarefas 2 mostram 'Agenda, 5 itens pendentes'", async () => {
+    getAgenda2PendentesCountMock.mockResolvedValue(3)
+    getTarefasClientePendentesCountMock.mockResolvedValue(2)
+
+    await renderLayout()
+    expandSidebar()
+
+    expect(screen.getByLabelText("Agenda, 5 itens pendentes")).toBeInTheDocument()
+  })
+
+  it("tarefas-falham: manual 3 + tarefas com erro mostram 'Agenda, 3 itens pendentes'", async () => {
+    getAgenda2PendentesCountMock.mockResolvedValue(3)
+    getTarefasClientePendentesCountMock.mockRejectedValue(new Error("falhou"))
+
+    await renderLayout()
+    expandSidebar()
+
+    expect(screen.getByText("conteúdo da página")).toBeInTheDocument()
+    expect(screen.getByLabelText("Agenda, 3 itens pendentes")).toBeInTheDocument()
+  })
+
+  it("manual-falha: manual com erro + tarefas 2 mostram 'Agenda, 2 itens pendentes'", async () => {
+    getAgenda2PendentesCountMock.mockRejectedValue(new Error("falhou"))
+    getTarefasClientePendentesCountMock.mockResolvedValue(2)
+
+    await renderLayout()
+    expandSidebar()
+
+    expect(screen.getByLabelText("Agenda, 2 itens pendentes")).toBeInTheDocument()
   })
 })

@@ -27,6 +27,9 @@ const {
   selectEscritaSpy,
   rpcSpy,
   revalidateSpy,
+  tarefasListaSpy,
+  tarefasPeriodoSpy,
+  tarefasContagemSpy,
 } = vi.hoisted(() => ({
   getUserSpy: vi.fn(),
   fromSpy: vi.fn(),
@@ -43,10 +46,21 @@ const {
   selectEscritaSpy: vi.fn(),
   rpcSpy: vi.fn(),
   revalidateSpy: vi.fn(),
+  tarefasListaSpy: vi.fn(),
+  tarefasPeriodoSpy: vi.fn(),
+  tarefasContagemSpy: vi.fn(),
 }))
 
 vi.mock("next/cache", () => ({
   revalidatePath: revalidateSpy,
+}))
+
+// Quick 261103-j1v: leituras das tarefas das fichas, em dublê (acrescentado DE
+// PROPÓSITO; o dublê do construtor deste arquivo não tem not/neq). Padrão: [].
+vi.mock("@/lib/supabase/queries/agenda2Tarefas", () => ({
+  getTarefasClienteAgenda2: tarefasListaSpy,
+  getTarefasClienteAgenda2Periodo: tarefasPeriodoSpy,
+  getTarefasClientePendentesCount: tarefasContagemSpy,
 }))
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -143,6 +157,12 @@ function resetTodosOsSpies() {
   selectEscritaSpy.mockReset()
   rpcSpy.mockReset()
   revalidateSpy.mockReset()
+  tarefasListaSpy.mockReset()
+  tarefasPeriodoSpy.mockReset()
+  tarefasContagemSpy.mockReset()
+  tarefasListaSpy.mockResolvedValue([])
+  tarefasPeriodoSpy.mockResolvedValue([])
+  tarefasContagemSpy.mockResolvedValue(0)
 }
 
 beforeEach(() => {
@@ -790,5 +810,170 @@ describe("sem-rpc", () => {
     await desmarcarAgenda2Item(ITEM_ID)
 
     expect(rpcSpy).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Quick 261103-j1v — as ações de leitura agora juntam as visitas manuais e as
+ * tarefas das fichas (leitura das tarefas em dublê). Falha só das tarefas =
+ * visitas manuais + `tarefasFalharam: true`; falha das manuais = erro de hoje.
+ */
+describe("leituras com tarefas das fichas (quick 261103-j1v)", () => {
+  const MSG_CARREGAR = "Não foi possível carregar sua Agenda. Tente novamente."
+  const MSG_CALENDARIO = "Não foi possível carregar o calendário deste período."
+
+  function linhaManual(id: string, data: string) {
+    return {
+      id,
+      vendedor_id: "u1",
+      nome_cliente: "Mercado Bom Preço",
+      bairro: "Centro",
+      data,
+      concluido: false,
+      atualizado_em: `${data}T10:00:00+00:00`,
+      o_que_fazer: null,
+      o_que_foi_feito: null,
+      profiles: { nome: "Ana", sobrenome: "Souza" },
+    }
+  }
+
+  function itemTarefa(data: string) {
+    return {
+      id: "tarefa-t1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      data,
+      concluido: false,
+      atualizadoEm: data,
+      oQueFazer: null,
+      oQueFoiFeito: null,
+      responsavel: "u1",
+      responsavelNome: "Ana Souza",
+      tarefa: { tarefaId: "t1", clienteId: "c1", tipoNome: "Visitar" },
+    }
+  }
+
+  beforeEach(() => {
+    getUserSpy.mockResolvedValue({ data: { user: { id: "u1" } } })
+  })
+
+  it("lista-mescla: manuais 28 e 30 + tarefa 29 saem na ordem 28, 29, 30", async () => {
+    rangeSpy.mockResolvedValueOnce({
+      data: [linhaManual("m1", "2026-09-28"), linhaManual("m2", "2026-09-30")],
+      error: null,
+    })
+    tarefasListaSpy.mockResolvedValueOnce([itemTarefa("2026-09-29")])
+
+    const resultado = await getAgenda2Action()
+
+    expect(resultado.error).toBeUndefined()
+    expect(resultado.data?.map((i) => i.data)).toEqual([
+      "2026-09-28",
+      "2026-09-29",
+      "2026-09-30",
+    ])
+    expect(resultado.data?.[1].tarefa).toEqual({
+      tarefaId: "t1",
+      clienteId: "c1",
+      tipoNome: "Visitar",
+    })
+    expect(Object.keys(resultado)).toEqual(["data"])
+  })
+
+  it("lista-tarefas-falham: devolve só as manuais com tarefasFalharam: true, sem error e sem mensagem crua", async () => {
+    rangeSpy.mockResolvedValueOnce({
+      data: [linhaManual("m1", "2026-09-28"), linhaManual("m2", "2026-09-30")],
+      error: null,
+    })
+    tarefasListaSpy.mockRejectedValueOnce(new Error("detalhe interno"))
+
+    const resultado = await getAgenda2Action()
+
+    expect(resultado.error).toBeUndefined()
+    expect(resultado.tarefasFalharam).toBe(true)
+    expect(resultado.data?.map((i) => i.id)).toEqual(["m1", "m2"])
+    expect(JSON.stringify(resultado)).not.toContain("detalhe interno")
+  })
+
+  it("lista-manuais-falham: erro de hoje, mesmo se as tarefas derem certo", async () => {
+    rangeSpy.mockResolvedValueOnce({ data: null, error: { message: "x" } })
+    tarefasListaSpy.mockResolvedValueOnce([itemTarefa("2026-09-29")])
+
+    const resultado = await getAgenda2Action()
+
+    expect(resultado).toEqual({
+      error: { code: "fetch_falhou", message: MSG_CARREGAR },
+    })
+  })
+
+  it("lista-sem-sessao: nenhuma das duas leituras é chamada", async () => {
+    getUserSpy.mockResolvedValue({ data: { user: null } })
+
+    await getAgenda2Action()
+
+    expect(fromSpy).not.toHaveBeenCalled()
+    expect(tarefasListaSpy).not.toHaveBeenCalled()
+  })
+
+  it("periodo-mescla: o leitor de tarefas recebe o MESMO intervalo validado e o resultado é mesclado", async () => {
+    rangeSpy.mockResolvedValueOnce({
+      data: [linhaManual("m1", "2026-08-03")],
+      error: null,
+    })
+    tarefasPeriodoSpy.mockResolvedValueOnce([itemTarefa("2026-08-02")])
+
+    const resultado = await getAgenda2PeriodoAction("2026-07-27", "2026-09-06")
+
+    expect(tarefasPeriodoSpy).toHaveBeenCalledWith("2026-07-27", "2026-09-06")
+    expect(resultado.data?.map((i) => i.id)).toEqual(["tarefa-t1", "m1"])
+    expect(revalidateSpy).not.toHaveBeenCalled()
+  })
+
+  it("periodo-intervalo-invalido: nenhuma leitura é chamada", async () => {
+    await getAgenda2PeriodoAction("2026-09-10", "2026-08-01")
+
+    expect(fromSpy).not.toHaveBeenCalled()
+    expect(tarefasPeriodoSpy).not.toHaveBeenCalled()
+  })
+
+  it("periodo-tarefas-falham: manuais do período + tarefasFalharam: true", async () => {
+    rangeSpy.mockResolvedValueOnce({
+      data: [linhaManual("m1", "2026-08-03")],
+      error: null,
+    })
+    tarefasPeriodoSpy.mockRejectedValueOnce(new Error("detalhe interno"))
+
+    const resultado = await getAgenda2PeriodoAction("2026-07-27", "2026-09-06")
+
+    expect(resultado.error).toBeUndefined()
+    expect(resultado.tarefasFalharam).toBe(true)
+    expect(resultado.data?.map((i) => i.id)).toEqual(["m1"])
+  })
+
+  it("periodo-manuais-falham: fetch_falhou do calendário", async () => {
+    rangeSpy.mockResolvedValueOnce({ data: null, error: { message: "x" } })
+
+    const resultado = await getAgenda2PeriodoAction("2026-07-27", "2026-09-06")
+
+    expect(resultado).toEqual({
+      error: { code: "fetch_falhou", message: MSG_CALENDARIO },
+    })
+  })
+
+  it("id-de-tarefa-nas-acoes-manuais (T-j1v-03): 'tarefa-<uuid>' vira validacao, sem update nem delete", async () => {
+    const idTarefa = `tarefa-${ITEM_ID}`
+
+    const resultados = [
+      await atualizarAgenda2Item(idTarefa, valoresValidos),
+      await apagarAgenda2Item(idTarefa),
+      await concluirAgenda2Item(idTarefa),
+      await desmarcarAgenda2Item(idTarefa),
+    ]
+
+    for (const r of resultados) {
+      expect(r.error?.code).toBe("validacao")
+    }
+    expect(updateSpy).not.toHaveBeenCalled()
+    expect(deleteSpy).not.toHaveBeenCalled()
   })
 })
