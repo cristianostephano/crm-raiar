@@ -26,6 +26,32 @@ vi.mock("@/app/actions/agenda2", () => ({
   desmarcarAgenda2Item: vi.fn(),
 }))
 
+// Quick 261103-j1v: dublês acrescentados DE PROPÓSITO (nenhuma asserção antiga
+// muda) — a ação da ficha que a Agenda passa a chamar para tarefas e a ficha
+// do cliente (molde de tests/funil/ganhos-list.test.tsx).
+vi.mock("@/app/actions/tarefas", () => ({
+  toggleTarefa: vi.fn(),
+}))
+
+vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
+  ClienteDetailSheet: (props: {
+    clienteId: string | null
+    open: boolean
+    onOpenChange: (open: boolean) => void
+  }) => {
+    if (!props.open) return null
+    return (
+      <div data-testid="ficha-dublada">
+        <span>{`ficha-aberta:${props.clienteId}`}</span>
+        <button type="button" onClick={() => props.onOpenChange(false)}>
+          ficha-fechar
+        </button>
+      </div>
+    )
+  },
+}))
+
+import { toggleTarefa } from "@/app/actions/tarefas"
 import {
   concluirAgenda2Item,
   getAgenda2Action,
@@ -325,5 +351,128 @@ describe("Agenda2List + Agenda2Calendario (integração, plano 32-07)", () => {
     expect(
       screen.queryByRole("button", { name: "Adicionar visita" })
     ).not.toBeInTheDocument()
+  })
+})
+
+/**
+ * Quick 261103-j1v — tarefas das fichas no calendário: aparecem no seu dia,
+ * Concluir age pela ação da ficha, Abrir ficha (fechando antes o diálogo do
+ * dia) e aviso de falha parcial da leitura do período.
+ */
+describe("Agenda2Calendario — tarefas das fichas (quick 261103-j1v)", () => {
+  const mockedToggle = vi.mocked(toggleTarefa)
+
+  function tarefa(partial: Partial<Agenda2Item> = {}): Agenda2Item {
+    return buildItem({
+      id: "tarefa-t1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      tarefa: { tarefaId: "t1", clienteId: "c1", tipoNome: "Visitar" },
+      ...partial,
+    })
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 7, 14, 10, 0))
+    mockedGet.mockReset()
+    mockedPeriodo.mockReset()
+    mockedConcluir.mockReset()
+    mockedToggle.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("semana-mostra-tarefa: a tarefa do período aparece no dia com o marcador de tarefa", async () => {
+    simularLeituras([tarefa()])
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Semana" }))
+
+    expect(await screen.findByText("Padaria Sol")).toBeInTheDocument()
+    expect(
+      document.querySelectorAll('[data-slot="agenda2-tag-tarefa"]').length
+    ).toBeGreaterThan(0)
+  })
+
+  it("semana-tarefas-falharam (P-08): manual na grade + aviso do calendário; Tentar novamente lê o período de novo", async () => {
+    mockedGet.mockResolvedValue({ data: [] })
+    mockedPeriodo.mockResolvedValue({
+      data: [buildItem({ nomeCliente: "Mercado Manual" })],
+      tarefasFalharam: true,
+    })
+
+    renderList()
+    await screen.findByText("Sua Agenda está vazia")
+    fireEvent.click(screen.getByRole("button", { name: "Semana" }))
+
+    expect(await screen.findByText("Mercado Manual")).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="agenda2-aviso-tarefas"]')
+    ).toHaveTextContent("Tarefas do cliente não carregaram.")
+    expect(mockedPeriodo).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }))
+    await waitFor(() => expect(mockedPeriodo).toHaveBeenCalledTimes(2))
+  })
+
+  it("lista-nao-mostra-o-aviso-do-calendario: com a leitura da Lista certa, o aviso do calendário não aparece na Lista", async () => {
+    mockedGet.mockResolvedValue({ data: [buildItem()] })
+    mockedPeriodo.mockResolvedValue({ data: [buildItem()], tarefasFalharam: true })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+
+    expect(
+      document.querySelector('[data-slot="agenda2-aviso-tarefas"]')
+    ).toBeNull()
+  })
+
+  it("dia-concluir-tarefa: na visão Dia, Concluir chama toggleTarefa(id cru, true)", async () => {
+    simularLeituras([tarefa()])
+    mockedToggle.mockResolvedValue({ data: { id: "t1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Dia" }))
+    await waitFor(() => expect(mockedPeriodo).toHaveBeenCalledTimes(1))
+    await screen.findAllByText("Padaria Sol")
+
+    // Há um único cartão visível (a Lista fica oculta fora da visão Lista).
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+
+    await waitFor(() => expect(mockedToggle).toHaveBeenCalledTimes(1))
+    expect(mockedToggle).toHaveBeenCalledWith("t1", true)
+    expect(mockedConcluir).not.toHaveBeenCalled()
+    expect(screen.queryByText("Concluir visita")).not.toBeInTheDocument()
+  })
+
+  it("dialogo-do-dia: Concluir da tarefa age ali mesmo (diálogo continua); Abrir ficha fecha o diálogo e abre a ficha", async () => {
+    simularLeituras([tarefa()])
+    mockedToggle.mockResolvedValue({ data: { id: "t1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Mês" }))
+    await waitFor(() => expect(mockedPeriodo).toHaveBeenCalledTimes(1))
+
+    const dialogo = await abrirDia("14 de agosto")
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Concluir" }))
+
+    await waitFor(() => expect(mockedToggle).toHaveBeenCalledWith("t1", true))
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+    expect(
+      within(screen.getByRole("dialog")).getByText("Padaria Sol")
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Abrir ficha" })
+    )
+
+    expect(await screen.findByText("ficha-aberta:c1")).toBeInTheDocument()
+    expect(screen.queryByText("Padaria Sol")).not.toBeInTheDocument()
   })
 })

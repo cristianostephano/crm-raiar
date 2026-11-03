@@ -18,9 +18,60 @@ vi.mock("@/app/actions/agenda2", () => ({
   getAgenda2PeriodoAction: vi.fn(),
 }))
 
+// Quick 261103-j1v: dublês acrescentados DE PROPÓSITO (nenhuma asserção antiga
+// muda) — a ação da ficha que a Agenda passa a chamar para tarefas e a ficha
+// do cliente (molde de tests/funil/ganhos-list.test.tsx).
+vi.mock("@/app/actions/tarefas", () => ({
+  toggleTarefa: vi.fn(),
+}))
+
+type FichaProps = {
+  clienteId: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  isSupervisor: boolean
+  currentUserId?: string
+  categoriaOptions: { id: string; nome: string }[]
+  produtoOptions: { id: string; nome: string }[]
+  vendedorOptions: { id: string; nome: string }[]
+  onSaved: (values: Record<string, unknown>) => void
+  onDeleted: (id: string) => void
+  onStatusChanged?: (status: string) => void
+}
+
+const { fichaState } = vi.hoisted(() => ({
+  fichaState: { props: null as null | FichaProps },
+}))
+
+vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
+  ClienteDetailSheet: (props: FichaProps) => {
+    fichaState.props = props
+    if (!props.open) return null
+    return (
+      <div data-testid="ficha-dublada">
+        <span>{`ficha-aberta:${props.clienteId}`}</span>
+        <button type="button" onClick={() => props.onOpenChange(false)}>
+          ficha-fechar
+        </button>
+        <button type="button" onClick={() => props.onSaved({})}>
+          ficha-salvar
+        </button>
+        <button type="button" onClick={() => props.onDeleted(props.clienteId ?? "")}>
+          ficha-apagar
+        </button>
+        <button type="button" onClick={() => props.onStatusChanged?.("encerrado")}>
+          ficha-encerrar
+        </button>
+      </div>
+    )
+  },
+}))
+
+import { toggleTarefa } from "@/app/actions/tarefas"
 import {
   apagarAgenda2Item,
   concluirAgenda2Item,
+  criarAgenda2Item,
   desmarcarAgenda2Item,
   getAgenda2Action,
   getAgenda2PeriodoAction,
@@ -530,5 +581,247 @@ describe("Agenda2List", () => {
     expect(
       screen.queryByRole("button", { name: "Adicionar visita" })
     ).not.toBeInTheDocument()
+  })
+})
+
+/**
+ * Quick 261103-j1v — tarefas das fichas dos clientes na Lista: concluir e
+ * desmarcar pela MESMA ação da ficha (`toggleTarefa`), Abrir ficha, aviso de
+ * falha parcial e aviso de "visita parecida" enxergando as tarefas. Os casos
+ * acima, de itens manuais, não foram editados.
+ */
+const mockedToggle = vi.mocked(toggleTarefa)
+const mockedCriar = vi.mocked(criarAgenda2Item)
+
+let nextTarefa = 0
+function buildTarefa(partial: Partial<Agenda2Item> = {}): Agenda2Item {
+  nextTarefa += 1
+  const tarefaId = `t${nextTarefa}`
+  return buildItem({
+    id: `tarefa-${tarefaId}`,
+    nomeCliente: "Padaria Sol",
+    bairro: "",
+    atualizadoEm: dataRelativa(0),
+    tarefa: { tarefaId, clienteId: `c${nextTarefa}`, tipoNome: "Visitar" },
+    ...partial,
+  })
+}
+
+function seletorDoDia(data: Date): string {
+  return `[data-day="${data.toLocaleDateString()}"]`
+}
+
+function selecionarDataNoCalendario(gatilhoTexto: string, data: Date) {
+  fireEvent.click(screen.getByText(gatilhoTexto))
+  const botaoDoDia = document.querySelector(seletorDoDia(data))
+  if (!botaoDoDia) {
+    throw new Error("Botão do dia não encontrado no calendário aberto.")
+  }
+  fireEvent.click(botaoDoDia)
+}
+
+describe("Agenda2List — tarefas das fichas (quick 261103-j1v)", () => {
+  beforeEach(() => {
+    mockedGet.mockReset()
+    mockedConcluir.mockReset()
+    mockedDesmarcar.mockReset()
+    mockedApagar.mockReset()
+    mockedPeriodo.mockReset()
+    mockedToggle.mockReset()
+    mockedCriar.mockReset()
+    fichaState.props = null
+    nextTarefa = 0
+  })
+
+  it("lista-mostra-tarefa: aparece em Hoje com o selo, o tipo e o nome do cliente", async () => {
+    mockedGet.mockResolvedValueOnce({ data: [buildTarefa()] })
+
+    const { container } = renderList()
+
+    expect(await screen.findByText("Hoje (1)")).toBeInTheDocument()
+    expect(screen.getByText("Padaria Sol")).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-tag-tarefa"]')
+    ).toHaveTextContent("Tarefa do cliente")
+    expect(
+      container.querySelector('[data-slot="agenda2-tipo-tarefa"]')
+    ).toHaveTextContent("Visitar")
+  })
+
+  it("concluir-tarefa: chama toggleTarefa(id cru, true) uma vez, sem janela e sem a ação manual; recarrega", async () => {
+    mockedGet.mockResolvedValue({ data: [buildTarefa()] })
+    mockedToggle.mockResolvedValueOnce({ data: { id: "t1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+
+    await vi.waitFor(() => expect(mockedToggle).toHaveBeenCalledTimes(1))
+    expect(mockedToggle).toHaveBeenCalledWith("t1", true)
+    expect(mockedConcluir).not.toHaveBeenCalled()
+    expect(screen.queryByText("Concluir visita")).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2))
+  })
+
+  it("concluir-tarefa-erro: result.error e exceção mostram o alerta fixo", async () => {
+    mockedGet.mockResolvedValue({ data: [buildTarefa()] })
+    mockedToggle.mockResolvedValueOnce({ error: { code: "generic" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível salvar. Tente novamente."
+    )
+
+    mockedToggle.mockRejectedValueOnce(new Error("rede"))
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+
+    await vi.waitFor(() => expect(mockedToggle).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível salvar. Tente novamente."
+    )
+  })
+
+  it("desmarcar-tarefa: chama toggleTarefa(id cru, false) e não a ação manual", async () => {
+    mockedGet.mockResolvedValue({ data: [buildTarefa({ concluido: true })] })
+    mockedToggle.mockResolvedValueOnce({ data: { id: "t1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar" }))
+
+    await vi.waitFor(() => expect(mockedToggle).toHaveBeenCalledTimes(1))
+    expect(mockedToggle).toHaveBeenCalledWith("t1", false)
+    expect(mockedDesmarcar).not.toHaveBeenCalled()
+  })
+
+  it("item-manual-intacto: Concluir abre a janela e Desmarcar chama a ação manual", async () => {
+    mockedGet.mockResolvedValue({
+      data: [
+        buildItem({ id: "manual-1", nomeCliente: "Mercado Manual" }),
+        buildItem({ id: "manual-2", nomeCliente: "Feito Manual", concluido: true }),
+      ],
+    })
+    mockedDesmarcar.mockResolvedValue({ data: true })
+
+    renderList()
+    await screen.findByText("Hoje (2)")
+
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+    expect(await screen.findByText("Concluir visita")).toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" })
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar" }))
+
+    await vi.waitFor(() => expect(mockedDesmarcar).toHaveBeenCalledWith("manual-2"))
+    expect(mockedToggle).not.toHaveBeenCalled()
+  })
+
+  it("abrir-ficha: abre com o clienteId da tarefa; fechar, salvar, apagar e encerrar recarregam", async () => {
+    mockedGet.mockResolvedValue({ data: [buildTarefa()] })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    expect(mockedGet).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir ficha" }))
+    expect(await screen.findByText("ficha-aberta:c1")).toBeInTheDocument()
+    // O vendedor nunca recebe o botão de apagar CLIENTE (sem currentUserId).
+    expect(fichaState.props?.currentUserId).toBeUndefined()
+    expect(fichaState.props?.isSupervisor).toBe(false)
+
+    fireEvent.click(screen.getByRole("button", { name: "ficha-salvar" }))
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2))
+    fireEvent.click(screen.getByRole("button", { name: "ficha-apagar" }))
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(3))
+    fireEvent.click(screen.getByRole("button", { name: "ficha-encerrar" }))
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(4))
+
+    fireEvent.click(screen.getByRole("button", { name: "ficha-fechar" }))
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(5))
+    expect(screen.queryByText("ficha-aberta:c1")).not.toBeInTheDocument()
+  })
+
+  it("supervisor: tarefa com o nome do vendedor e só 'Abrir ficha'; a ficha abre", async () => {
+    mockedGet.mockResolvedValue({
+      data: [buildTarefa({ responsavel: "v-ana", responsavelNome: "Ana Souza" })],
+    })
+
+    renderList({ isSupervisor: true })
+
+    expect(await screen.findByText("Padaria Sol")).toBeInTheDocument()
+    expect(screen.getByText("Ana Souza")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Concluir" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Apagar" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir ficha" }))
+    expect(await screen.findByText("ficha-aberta:c1")).toBeInTheDocument()
+    expect(fichaState.props?.isSupervisor).toBe(true)
+  })
+
+  it("aviso-tarefas-falharam (P-08): visita manual + aviso + Tentar novamente; sem a marca o aviso some", async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: [buildItem({ nomeCliente: "Mercado Manual" })],
+      tarefasFalharam: true,
+    })
+
+    const { container } = renderList()
+
+    expect(await screen.findByText("Mercado Manual")).toBeInTheDocument()
+    const aviso = container.querySelector('[data-slot="agenda2-aviso-tarefas"]')
+    expect(aviso).toHaveTextContent("Tarefas do cliente não carregaram.")
+    expect(
+      screen.queryByText("Não foi possível carregar sua Agenda. Tente novamente.")
+    ).not.toBeInTheDocument()
+
+    mockedGet.mockResolvedValueOnce({
+      data: [buildItem({ nomeCliente: "Mercado Manual" })],
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }))
+
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-slot="agenda2-aviso-tarefas"]')).toBeNull()
+    )
+  })
+
+  it("sem-aviso-quando-tudo-certo: o aviso nunca aparece sem a marca", async () => {
+    mockedGet.mockResolvedValueOnce({ data: [buildItem()] })
+
+    const { container } = renderList()
+    await screen.findByText("Hoje (1)")
+
+    expect(container.querySelector('[data-slot="agenda2-aviso-tarefas"]')).toBeNull()
+  })
+
+  it("visita-parecida-com-tarefa (P-10): digitar o nome exibido de uma tarefa de hoje avisa e não cria", async () => {
+    mockedGet.mockResolvedValue({
+      data: [buildTarefa({ nomeCliente: "Padaria Sol", data: dataRelativa(0) })],
+    })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar visita" }))
+    const dialogo = await screen.findByRole("dialog")
+    fireEvent.change(within(dialogo).getByLabelText("Nome do cliente"), {
+      target: { value: "padaria sol" },
+    })
+    fireEvent.change(within(dialogo).getByLabelText("Bairro"), {
+      target: { value: "Centro" },
+    })
+    selecionarDataNoCalendario("Selecionar data", new Date())
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Adicionar visita" }))
+
+    expect(
+      await within(dialogo).findByText(/Já existe um item parecido para/)
+    ).toBeInTheDocument()
+    expect(mockedCriar).not.toHaveBeenCalled()
   })
 })
