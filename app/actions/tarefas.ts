@@ -45,6 +45,8 @@ export async function adicionarTarefa(
   }
 
   revalidatePath("/clientes")
+  // A Agenda agora mostra as tarefas com data (quick 261103-j1v).
+  revalidatePath("/agenda-2")
   return { data: { id: data.id } }
 }
 
@@ -77,6 +79,8 @@ export async function toggleTarefa(
   }
 
   revalidatePath("/clientes")
+  // A Agenda agora mostra as tarefas com data (quick 261103-j1v).
+  revalidatePath("/agenda-2")
   return { data: { id: data.id } }
 }
 
@@ -107,6 +111,8 @@ export async function atualizarDataTarefa(
   }
 
   revalidatePath("/clientes")
+  // A Agenda agora mostra as tarefas com data (quick 261103-j1v).
+  revalidatePath("/agenda-2")
   return { data: { id: data.id } }
 }
 
@@ -130,6 +136,8 @@ export async function removerTarefa(tarefaId: string): Promise<TarefaResult> {
   }
 
   revalidatePath("/clientes")
+  // A Agenda agora mostra as tarefas com data (quick 261103-j1v).
+  revalidatePath("/agenda-2")
   return { data: { id: data.id } }
 }
 

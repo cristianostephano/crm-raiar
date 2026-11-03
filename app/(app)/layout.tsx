@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { getAgenda2PendentesCount } from "@/lib/supabase/queries/agenda2"
+import { getTarefasClientePendentesCount } from "@/lib/supabase/queries/agenda2Tarefas"
 import { createClient } from "@/lib/supabase/server"
 
 const ROLE_LABELS: Record<string, string> = {
@@ -53,12 +54,19 @@ export default async function AppLayout({
   // the sake of a decorative sidebar number. Zero is the deliberate
   // fallback — the menu still renders normally, just without a badge
   // (T-14-21, T-31-27).
-  let agenda2Count = 0
-  try {
-    agenda2Count = await getAgenda2PendentesCount()
-  } catch {
-    agenda2Count = 0
-  }
+  //
+  // Quick 261103-j1v: o selo soma duas contagens — visitas manuais pendentes
+  // do PRÓPRIO usuário (como sempre) + tarefas abertas dos PRÓPRIOS clientes
+  // que vencem hoje ou estão atrasadas (até 90 dias). Tabelas diferentes e
+  // nada copiado, então nada é contado duas vezes. Cada contagem que falhar
+  // vale zero, sem derrubar a outra nem o menu.
+  const [manuais, tarefas] = await Promise.allSettled([
+    getAgenda2PendentesCount(),
+    getTarefasClientePendentesCount(),
+  ])
+  const agenda2Count =
+    (manuais.status === "fulfilled" ? manuais.value : 0) +
+    (tarefas.status === "fulfilled" ? tarefas.value : 0)
 
   // Desde a quick 261005-ei4 a contagem da Agenda antiga não é mais lida,
   // porque o item saiu do menu (uma consulta a menos por página); a prop

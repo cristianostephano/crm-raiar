@@ -3,9 +3,13 @@
 import { revalidatePath } from "next/cache"
 
 import { diaLocalSaoPaulo } from "@/lib/aderencia/registroDiario"
-import type { Agenda2Item } from "@/lib/agenda2/itens"
+import { mesclarAgenda2PorData, type Agenda2Item } from "@/lib/agenda2/itens"
 import { gerarDatasSemanais } from "@/lib/agenda2/repeticao"
 import { getAgenda2, getAgenda2Periodo } from "@/lib/supabase/queries/agenda2"
+import {
+  getTarefasClienteAgenda2,
+  getTarefasClienteAgenda2Periodo,
+} from "@/lib/supabase/queries/agenda2Tarefas"
 import { createClient } from "@/lib/supabase/server"
 import { validarIntervaloHistorico } from "@/lib/validations/agenda"
 import {
@@ -42,6 +46,14 @@ import {
  * gravado ao editar ou ao concluir. Semântica: campo AUSENTE = a ação não mexe
  * na coluna; vazio, só espaços ou null = grava NULL; texto = grava aparado.
  * Desmarcar nunca mexe nos textos.
+ *
+ * Quick 261103-j1v: as DUAS leituras (Lista e calendário) agora juntam duas
+ * fontes — as visitas manuais (`agenda2_itens`) e as tarefas com data das
+ * fichas dos clientes (`tarefas`) — só LEITURA, nenhuma cópia de dado (D-07).
+ * Concluir/desmarcar uma TAREFA não passa por aqui: passa por
+ * `toggleTarefa` de app/actions/tarefas.ts, a mesma ação da ficha (D-03). As
+ * cinco ações de escrita deste arquivo continuam só para visitas manuais; o id
+ * prefixado de uma tarefa ("tarefa-...") é recusado pela validação de uuid.
  */
 
 const MSG_SESSAO_EXPIRADA = "Sessão expirada."
@@ -58,9 +70,19 @@ export type Agenda2ErrorCode =
   | "salvar_falhou"
   | "fetch_falhou"
 
+/**
+ * `tarefasFalharam: true` existe SÓ quando a leitura das tarefas das fichas
+ * falhou e a lista traz apenas as visitas manuais (P-08): a tela avisa em vez
+ * de mostrar uma lista parcial em silêncio. No sucesso pleno o resultado é
+ * exatamente `{ data }`.
+ */
 export type GetAgenda2Result =
-  | { data: Agenda2Item[]; error?: undefined }
-  | { data?: undefined; error: { code: Agenda2ErrorCode; message: string } }
+  | { data: Agenda2Item[]; tarefasFalharam?: true; error?: undefined }
+  | {
+      data?: undefined
+      tarefasFalharam?: undefined
+      error: { code: Agenda2ErrorCode; message: string }
+    }
 
 export type Agenda2MutationResult =
   | { data: true; error?: undefined }
@@ -79,11 +101,21 @@ export async function getAgenda2Action(): Promise<GetAgenda2Result> {
     return { error: { code: "unauthenticated", message: MSG_SESSAO_EXPIRADA } }
   }
 
-  try {
-    return { data: await getAgenda2() }
-  } catch {
+  const [manuais, tarefas] = await Promise.allSettled([
+    getAgenda2(),
+    getTarefasClienteAgenda2(),
+  ])
+
+  // Falha das visitas manuais = a tela de erro de hoje.
+  if (manuais.status === "rejected") {
     return { error: { code: "fetch_falhou", message: MSG_CARREGAR_FALHOU } }
   }
+  // Falha só das tarefas = visitas manuais + marca para a tela avisar (P-08).
+  if (tarefas.status === "rejected") {
+    return { data: manuais.value, tarefasFalharam: true }
+  }
+
+  return { data: mesclarAgenda2PorData(manuais.value, tarefas.value) }
 }
 
 /**
@@ -118,13 +150,21 @@ export async function getAgenda2PeriodoAction(
     }
   }
 
-  try {
-    return { data: await getAgenda2Periodo(validacao.inicio, validacao.fim) }
-  } catch {
+  const [manuais, tarefas] = await Promise.allSettled([
+    getAgenda2Periodo(validacao.inicio, validacao.fim),
+    getTarefasClienteAgenda2Periodo(validacao.inicio, validacao.fim),
+  ])
+
+  if (manuais.status === "rejected") {
     return {
       error: { code: "fetch_falhou", message: MSG_CARREGAR_CALENDARIO_FALHOU },
     }
   }
+  if (tarefas.status === "rejected") {
+    return { data: manuais.value, tarefasFalharam: true }
+  }
+
+  return { data: mesclarAgenda2PorData(manuais.value, tarefas.value) }
 }
 
 /**
