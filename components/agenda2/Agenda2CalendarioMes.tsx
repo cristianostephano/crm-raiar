@@ -2,7 +2,7 @@
 
 import { format, isSameDay, isSameMonth } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { CheckCircle2 } from "lucide-react"
+import { CheckCircle2, ClipboardList } from "lucide-react"
 import type { KeyboardEvent } from "react"
 
 import {
@@ -13,8 +13,10 @@ import {
 } from "@/lib/agenda/itens"
 import {
   dividirCelulaAgenda2,
+  ehTarefaDoCliente,
   estaAtrasadoAgenda2,
   itensDoDiaAgenda2,
+  ROTULO_TAREFA_DO_CLIENTE,
   type Agenda2Item,
 } from "@/lib/agenda2/itens"
 import { cn } from "@/lib/utils"
@@ -43,6 +45,10 @@ import { cn } from "@/lib/utils"
  * (`showResponsavel`), o chip ganha uma 2ª linha pequena e apagada com o nome
  * do vendedor. O Vendedor nunca vê. A prop é opcional e começa DESLIGADA
  * (privacidade por padrão). O rótulo acessível da célula não cita nomes.
+ *
+ * Quick 261103-j1v: para uma TAREFA DO CLIENTE o chip ganha, antes do nome, um
+ * ícone de tarefa (texto "Tarefa do cliente" só para leitor de tela) e o
+ * atributo title "Tarefa do cliente: {tipo}".
  *
  * Componente apresentacional: recebe `porData` já agrupado, não busca nem
  * filtra dado.
@@ -207,6 +213,11 @@ function MonthItemChip({
     : ""
   return (
     <div
+      title={
+        ehTarefaDoCliente(item)
+          ? `${ROTULO_TAREFA_DO_CLIENTE}: ${item.tarefa.tipoNome}`
+          : undefined
+      }
       className={cn(
         "flex items-center gap-1 rounded border-l-2 px-1.5 py-0.5 text-xs",
         item.concluido
@@ -217,6 +228,12 @@ function MonthItemChip({
     >
       {item.concluido ? (
         <CheckCircle2 className="size-3 shrink-0 text-emerald-600" />
+      ) : null}
+      {ehTarefaDoCliente(item) ? (
+        <span data-slot="agenda2-tag-tarefa" className="inline-flex shrink-0">
+          <ClipboardList className="size-3" aria-hidden="true" />
+          <span className="sr-only">{ROTULO_TAREFA_DO_CLIENTE}</span>
+        </span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("truncate", item.concluido && "line-through")}>

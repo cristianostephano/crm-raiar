@@ -1,7 +1,7 @@
 "use client"
 
 import { format, isSameDay } from "date-fns"
-import { CheckCircle2 } from "lucide-react"
+import { CheckCircle2, ClipboardList } from "lucide-react"
 import type { KeyboardEvent } from "react"
 
 import {
@@ -10,8 +10,10 @@ import {
   rotulosDosDiasDaSemana,
 } from "@/lib/agenda/itens"
 import {
+  ehTarefaDoCliente,
   estaAtrasadoAgenda2,
   itensDoDiaAgenda2,
+  ROTULO_TAREFA_DO_CLIENTE,
   type Agenda2Item,
 } from "@/lib/agenda2/itens"
 import { cn } from "@/lib/utils"
@@ -39,6 +41,10 @@ import { cn } from "@/lib/utils"
  * vendedor dono da visita. O Vendedor nunca vê essa linha. A prop é opcional e
  * começa DESLIGADA (privacidade por padrão); é só reflexo visual — a fronteira
  * de quem vê o quê continua sendo a RLS do Supabase.
+ *
+ * Quick 261103-j1v: para uma TAREFA DO CLIENTE a 2ª linha do chip (que seria o
+ * bairro) mostra um ícone + o nome do tipo (ex.: "Visitar"), com o texto
+ * "Tarefa do cliente" só para leitor de tela e no atributo title do chip.
  */
 export function Agenda2CalendarioSemana({
   referencia,
@@ -152,6 +158,11 @@ function WeekItemChip({
       tabIndex={0}
       onClick={onAbrirDia}
       onKeyDown={handleKeyDown}
+      title={
+        ehTarefaDoCliente(item)
+          ? `${ROTULO_TAREFA_DO_CLIENTE}: ${item.tarefa.tipoNome}`
+          : undefined
+      }
       className={cn(
         "flex cursor-pointer flex-col gap-0.5 rounded-md border border-border bg-background p-1.5 border-l-4 border-l-primary",
         atrasado && "border-l-destructive",
@@ -171,9 +182,20 @@ function WeekItemChip({
           {item.nomeCliente}
         </span>
       </div>
-      <span className="truncate text-xs text-muted-foreground">
-        {item.bairro}
-      </span>
+      {ehTarefaDoCliente(item) ? (
+        <span
+          data-slot="agenda2-tag-tarefa"
+          className="flex items-center gap-1 truncate text-xs text-muted-foreground"
+        >
+          <ClipboardList className="size-3 shrink-0" aria-hidden="true" />
+          <span className="sr-only">{ROTULO_TAREFA_DO_CLIENTE}: </span>
+          {item.tarefa.tipoNome}
+        </span>
+      ) : (
+        <span className="truncate text-xs text-muted-foreground">
+          {item.bairro}
+        </span>
+      )}
       {nomeResponsavel ? (
         <span
           data-slot="agenda2-responsavel"

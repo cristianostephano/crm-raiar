@@ -18,6 +18,9 @@ import { estaAtrasadoAgenda2, type Agenda2Item } from "@/lib/agenda2/itens"
  * apresentacional: nenhuma leitura de dado, nenhuma ação de servidor.
  * `podeAlterar` false (Supervisor) esconde todos os botões de escrita; a RLS
  * da tabela barra a escrita de qualquer forma.
+ *
+ * Quick 261103-j1v: `onAbrirFicha` (opcional) é repassada ao cartão, que só
+ * mostra o botão "Abrir ficha" para tarefas do cliente.
  */
 export function Agenda2CalendarioDia({
   itens,
@@ -28,6 +31,7 @@ export function Agenda2CalendarioDia({
   onApagar,
   onConcluir,
   onDesmarcar,
+  onAbrirFicha,
   now = new Date(),
 }: {
   itens: Agenda2Item[]
@@ -38,6 +42,8 @@ export function Agenda2CalendarioDia({
   onApagar: (item: Agenda2Item) => void
   onConcluir: (item: Agenda2Item) => void
   onDesmarcar: (item: Agenda2Item) => void
+  /** Quick 261103-j1v: abre a ficha do cliente (só vale para tarefas do cliente). */
+  onAbrirFicha?: (item: Agenda2Item) => void
   now?: Date
 }) {
   if (itens.length === 0) {
@@ -62,6 +68,7 @@ export function Agenda2CalendarioDia({
           onApagar={() => onApagar(item)}
           onConcluir={() => onConcluir(item)}
           onDesmarcar={() => onDesmarcar(item)}
+          onAbrirFicha={onAbrirFicha ? () => onAbrirFicha(item) : undefined}
         />
       ))}
     </div>

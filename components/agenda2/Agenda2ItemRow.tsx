@@ -3,6 +3,8 @@
 import { format, parseISO } from "date-fns"
 import {
   CheckCircle2,
+  ClipboardList,
+  FileText,
   Pencil,
   RotateCcw,
   TriangleAlert,
@@ -17,7 +19,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import type { Agenda2Item } from "@/lib/agenda2/itens"
+import {
+  ehTarefaDoCliente,
+  ROTULO_TAREFA_DO_CLIENTE,
+  type Agenda2Item,
+} from "@/lib/agenda2/itens"
 import { cn } from "@/lib/utils"
 
 /**
@@ -40,14 +46,22 @@ import { cn } from "@/lib/utils"
  * 2. `Editar` nunca é escondido — a única troca por estado é
  *    Concluir ↔ Desmarcar (Pitfall 5 do RESEARCH.md: não repetir o
  *    `concluido ? null : <Button>` do histórico de `AgendaItemRow`).
- * 3. O cartão não é clicável (sem `role="button"`/`tabIndex`): não existe
- *    ficha de cliente para abrir — `nomeCliente` é texto livre, não uma
- *    referência a `clientes`.
+ * 3. O cartão não é clicável (sem `role="button"`/`tabIndex`): a ficha do
+ *    cliente só abre pelo botão explícito "Abrir ficha" e só para TAREFAS do
+ *    cliente (na visita manual, `nomeCliente` é texto livre, não uma
+ *    referência a `clientes`).
  *
  * Quick 261006-ncy: mostra, discretos e com no máximo 3 linhas, os dois
  * textos livres opcionais ("Motivo da visita:" e "O que foi feito:") quando
  * existem — nunca uma linha vazia. O Supervisor lê os textos e não ganha
  * nenhum botão novo.
+ *
+ * Quick 261103-j1v: variante de TAREFA DO CLIENTE (`item.tarefa` presente).
+ * No lugar do bairro, o selo "Tarefa do cliente" + o nome do tipo; botões:
+ * "Abrir ficha" à esquerda (só se `onAbrirFicha` existir, vale também para o
+ * Supervisor) e, só com `podeAlterar`, Concluir/Desmarcar à direita. Editar e
+ * Apagar NUNCA aparecem para tarefa (editar data, apagar e criar tarefa é na
+ * ficha). Item manual: renderização exatamente como antes.
  */
 export function Agenda2ItemRow({
   item,
@@ -59,6 +73,7 @@ export function Agenda2ItemRow({
   onApagar,
   onConcluir,
   onDesmarcar,
+  onAbrirFicha,
 }: {
   item: Agenda2Item
   atrasado: boolean
@@ -69,7 +84,11 @@ export function Agenda2ItemRow({
   onApagar: () => void
   onConcluir: () => void
   onDesmarcar: () => void
+  /** Só tem efeito em item de tarefa do cliente (abre a ficha do cliente). */
+  onAbrirFicha?: () => void
 }) {
+  const ehTarefa = ehTarefaDoCliente(item)
+
   // Mesmo guarda de AgendaItemRow: um item concluído nunca mostra atraso,
   // aconteça o que acontecer do lado de fora (D-02/D-04).
   const mostraAtraso = atrasado && !item.concluido
@@ -107,7 +126,26 @@ export function Agenda2ItemRow({
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-1.5 px-3">
-        <p className="text-sm text-muted-foreground">{item.bairro}</p>
+        {ehTarefaDoCliente(item) ? (
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="secondary"
+              data-slot="agenda2-tag-tarefa"
+              className="shrink-0"
+            >
+              <ClipboardList />
+              {ROTULO_TAREFA_DO_CLIENTE}
+            </Badge>
+            <span
+              data-slot="agenda2-tipo-tarefa"
+              className="truncate text-sm text-muted-foreground"
+            >
+              {item.tarefa.tipoNome}
+            </span>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{item.bairro}</p>
+        )}
         <div className="flex items-center gap-2">
           <p className="text-sm text-muted-foreground">{dataFormatada}</p>
           {mostraAtraso ? (
@@ -150,7 +188,49 @@ export function Agenda2ItemRow({
             {item.oQueFoiFeito}
           </p>
         ) : null}
-        {podeAlterar ? (
+        {ehTarefa && (podeAlterar || onAbrirFicha) ? (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {onAbrirFicha ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onAbrirFicha}
+                >
+                  <FileText />
+                  Abrir ficha
+                </Button>
+              ) : null}
+            </div>
+            {podeAlterar ? (
+              item.concluido ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={salvando}
+                  onClick={onDesmarcar}
+                >
+                  <RotateCcw />
+                  Desmarcar
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={salvando}
+                  onClick={onConcluir}
+                >
+                  <CheckCircle2 />
+                  Concluir
+                </Button>
+              )
+            ) : null}
+          </div>
+        ) : null}
+        {!ehTarefa && podeAlterar ? (
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Button

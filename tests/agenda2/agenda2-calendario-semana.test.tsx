@@ -237,7 +237,7 @@ describe("Agenda2CalendarioSemana — tarefa do cliente (quick 261103-j1v)", () 
     expect(marcador).not.toBeNull()
     expect(marcador).toHaveTextContent("Tarefa do cliente")
     expect(marcador).toHaveTextContent("Visitar")
-    const chip = screen.getByText("Padaria Sol").closest("div")
+    const chip = screen.getByText("Padaria Sol").closest('[role="button"]')
     expect(chip).toContainElement(marcador as HTMLElement)
   })
 
