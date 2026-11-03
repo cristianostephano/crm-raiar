@@ -288,3 +288,87 @@ describe("Agenda2ItemRow — textos opcionais da visita (quick 261006-ncy)", () 
     expect(screen.getByText(/<b>negrito<\/b>/)).toBeInTheDocument()
   })
 })
+
+/**
+ * Quick 261103-j1v — variante "tarefa do cliente" do cartão (etiqueta + tipo,
+ * Concluir/Desmarcar, Abrir ficha, nunca Editar/Apagar). Os casos acima, de
+ * itens manuais, não foram editados.
+ */
+describe("Agenda2ItemRow — tarefa do cliente (quick 261103-j1v)", () => {
+  function itemTarefa(partial: Partial<Agenda2Item> = {}): Agenda2Item {
+    return buildItem({
+      id: "tarefa-t1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      tarefa: { tarefaId: "t1", clienteId: "c1", tipoNome: "Visitar" },
+      ...partial,
+    })
+  }
+
+  it("pendente (Vendedor): nome, selo, tipo; sem bairro, Editar nem Apagar; Concluir e Abrir ficha chamam uma vez", () => {
+    const onConcluir = vi.fn()
+    const onAbrirFicha = vi.fn()
+    const { container } = renderRow({
+      item: itemTarefa(),
+      onConcluir,
+      onAbrirFicha,
+    })
+
+    expect(screen.getByText("Padaria Sol")).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-tag-tarefa"]')
+    ).toHaveTextContent("Tarefa do cliente")
+    expect(
+      container.querySelector('[data-slot="agenda2-tipo-tarefa"]')
+    ).toHaveTextContent("Visitar")
+    expect(screen.queryByText("Centro")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Editar" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Apagar" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }))
+    expect(onConcluir).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole("button", { name: "Abrir ficha" }))
+    expect(onAbrirFicha).toHaveBeenCalledTimes(1)
+  })
+
+  it("concluída: nome riscado, selo Concluído e Desmarcar chama onDesmarcar", () => {
+    const onDesmarcar = vi.fn()
+    renderRow({
+      item: itemTarefa({ concluido: true }),
+      onDesmarcar,
+      onAbrirFicha: vi.fn(),
+    })
+
+    expect(screen.getByText("Padaria Sol")).toHaveClass("line-through")
+    expect(screen.getByText("Concluído")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Concluir" })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Desmarcar" }))
+    expect(onDesmarcar).toHaveBeenCalledTimes(1)
+  })
+
+  it("Supervisor (podeAlterar false) com onAbrirFicha: só 'Abrir ficha'", () => {
+    renderRow({
+      item: itemTarefa(),
+      podeAlterar: false,
+      onAbrirFicha: vi.fn(),
+    })
+
+    expect(screen.getByRole("button", { name: "Abrir ficha" })).toBeInTheDocument()
+    expect(screen.getAllByRole("button")).toHaveLength(1)
+  })
+
+  it("sem onAbrirFicha e sem podeAlterar: nenhum botão", () => {
+    renderRow({ item: itemTarefa(), podeAlterar: false })
+
+    expect(screen.queryAllByRole("button")).toHaveLength(0)
+  })
+
+  it("item manual: nunca 'Abrir ficha' nem selo de tarefa, mesmo recebendo onAbrirFicha", () => {
+    const { container } = renderRow({ item: buildItem(), onAbrirFicha: vi.fn() })
+
+    expect(screen.queryByRole("button", { name: "Abrir ficha" })).not.toBeInTheDocument()
+    expect(container.querySelector('[data-slot="agenda2-tag-tarefa"]')).toBeNull()
+    expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument()
+  })
+})

@@ -234,3 +234,32 @@ describe("Agenda2CalendarioMes", () => {
     }
   })
 })
+
+describe("Agenda2CalendarioMes — tarefa do cliente (quick 261103-j1v)", () => {
+  it("chip de tarefa: marcador com 'Tarefa do cliente' antes do nome; a div mais próxima do nome é o chip", () => {
+    const { container } = renderMes([
+      buildItem({
+        id: "tarefa-t1",
+        nomeCliente: "Padaria Sol",
+        bairro: "",
+        tarefa: { tarefaId: "t1", clienteId: "c1", tipoNome: "Visitar" },
+      }),
+    ])
+
+    const marcador = container.querySelector('[data-slot="agenda2-tag-tarefa"]')
+    expect(marcador).not.toBeNull()
+    expect(marcador).toHaveTextContent("Tarefa do cliente")
+    const nome = screen.getByText("Padaria Sol")
+    expect(
+      (marcador as HTMLElement).compareDocumentPosition(nome) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(nome.closest("div")).toContainElement(marcador as HTMLElement)
+  })
+
+  it("chip manual: sem o marcador", () => {
+    const { container } = renderMes([buildItem()])
+
+    expect(container.querySelector('[data-slot="agenda2-tag-tarefa"]')).toBeNull()
+  })
+})

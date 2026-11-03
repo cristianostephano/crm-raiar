@@ -219,3 +219,31 @@ describe("Agenda2CalendarioSemana", () => {
     expect(container.querySelector(".lucide-clipboard-check")).toBeNull()
   })
 })
+
+describe("Agenda2CalendarioSemana — tarefa do cliente (quick 261103-j1v)", () => {
+  const tarefa = (partial: Partial<Agenda2Item> = {}): Agenda2Item =>
+    buildItem({
+      id: "tarefa-t1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      tarefa: { tarefaId: "t1", clienteId: "c1", tipoNome: "Visitar" },
+      ...partial,
+    })
+
+  it("chip de tarefa: marcador com 'Tarefa do cliente' e o tipo na 2ª linha, no lugar do bairro", () => {
+    const { container } = renderSemana([tarefa()])
+
+    const marcador = container.querySelector('[data-slot="agenda2-tag-tarefa"]')
+    expect(marcador).not.toBeNull()
+    expect(marcador).toHaveTextContent("Tarefa do cliente")
+    expect(marcador).toHaveTextContent("Visitar")
+    const chip = screen.getByText("Padaria Sol").closest("div")
+    expect(chip).toContainElement(marcador as HTMLElement)
+  })
+
+  it("chip manual: sem o marcador", () => {
+    const { container } = renderSemana([buildItem()])
+
+    expect(container.querySelector('[data-slot="agenda2-tag-tarefa"]')).toBeNull()
+  })
+})
