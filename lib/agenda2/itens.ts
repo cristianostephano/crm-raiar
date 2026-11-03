@@ -1,3 +1,5 @@
+import { addDays, parse } from "date-fns"
+
 import {
   bucketDoItem,
   chaveDoDia,
@@ -36,7 +38,39 @@ import {
  * hoje ou do futuro é visível (pendente ou concluído); um concluído de data
  * passada só é visível se foi alterado HOJE (D-05, para o vendedor poder
  * desmarcar um clique errado sem precisar procurar no calendário).
+ *
+ * Quick 261103-j1v: o arquivo agora tem DUAS fontes — as visitas anotadas à
+ * mão (tabela `agenda2_itens`) e as tarefas com data das fichas dos clientes
+ * (lidas da tabela `tarefas`, nada copiado). Os itens de tarefa são
+ * `Agenda2Item` com o campo opcional `tarefa` preenchido e passam por TODAS
+ * as regras acima sem mudança. A única "ordenação" nova é a intercalação de
+ * duas listas JÁ ordenadas pelo banco (`mesclarAgenda2PorData`).
  */
+
+/** Etiqueta mostrada nos itens que vêm das fichas dos clientes. */
+export const ROTULO_TAREFA_DO_CLIENTE = "Tarefa do cliente"
+
+/** Prefixo do `id` de um item de tarefa: nunca colide com um id manual (uuid
+ * puro) e é recusado pela validação de uuid das ações manuais. */
+export const PREFIXO_ID_TAREFA = "tarefa-"
+
+/** Aviso fixo quando só a leitura das tarefas falha (as visitas manuais
+ * continuam na tela). */
+export const MSG_TAREFAS_NAO_CARREGARAM = "Tarefas do cliente não carregaram."
+
+/** Tarefa ABERTA com mais de tantos dias de atraso não entra na Lista nem no
+ * número do menu (continua na ficha e no calendário). Constante única,
+ * ajustável a pedido do dono (P-14). */
+export const LIMITE_DIAS_TAREFAS_ATRASADAS = 90
+
+/** Dados da tarefa de ficha por trás de um item da Agenda. */
+export type Agenda2TarefaInfo = {
+  /** uuid cru da tarefa (o que `toggleTarefa` recebe). */
+  tarefaId: string
+  clienteId: string
+  /** Nome do tipo da tarefa (ex.: "Visitar"). */
+  tipoNome: string
+}
 
 /** Uma linha de `agenda2_itens`, já mapeada para camelCase pela camada de
  * consulta. */
@@ -58,6 +92,63 @@ export type Agenda2Item = {
   responsavel: string | null
   /** "Nome Sobrenome" do dono, para o Supervisor ver de quem é o item. */
   responsavelNome: string | null
+  /** Presente SÓ nos itens que vêm de uma tarefa da ficha do cliente
+   * (quick 261103-j1v); ausente = visita anotada à mão. */
+  tarefa?: Agenda2TarefaInfo
+}
+
+/** `id` do item da Agenda para a tarefa `tarefaId` ("tarefa-" + uuid). */
+export function idDoItemDeTarefa(tarefaId: string): string {
+  return PREFIXO_ID_TAREFA + tarefaId
+}
+
+/** Item que vem de uma tarefa da ficha do cliente (tem o campo `tarefa`). */
+export function ehTarefaDoCliente(
+  item: Agenda2Item
+): item is Agenda2Item & { tarefa: Agenda2TarefaInfo } {
+  return item.tarefa !== undefined
+}
+
+/**
+ * Dia (AAAA-MM-DD) que fica `LIMITE_DIAS_TAREFAS_ATRASADAS` dias antes de
+ * `hojeSaoPaulo`. Lista e número do menu usam o MESMO limite calculado aqui.
+ * Usa `parse` (formato fixo) + `addDays` + `chaveDoDia` — nunca o construtor cru
+ * de data com texto (a guarda de fonte de tests/agenda2/itens.test.ts proíbe a
+ * outra função de leitura de data neste arquivo).
+ */
+export function limiteInferiorTarefasAbertas(hojeSaoPaulo: string): string {
+  const hoje = parse(hojeSaoPaulo, "yyyy-MM-dd", new Date())
+
+  return chaveDoDia(addDays(hoje, -LIMITE_DIAS_TAREFAS_ATRASADAS))
+}
+
+/**
+ * Intercala duas listas JÁ ordenadas por `data` (comparação de TEXTO
+ * AAAA-MM-DD): no mesmo dia, o item manual vem antes da tarefa. Não ordena
+ * nenhuma das fontes (cada uma mantém a ordem que o banco decidiu), não
+ * altera as listas de entrada e o tamanho do resultado é a soma dos dois.
+ */
+export function mesclarAgenda2PorData(
+  manuais: Agenda2Item[],
+  tarefas: Agenda2Item[]
+): Agenda2Item[] {
+  const resultado: Agenda2Item[] = []
+  let i = 0
+  let j = 0
+
+  while (i < manuais.length && j < tarefas.length) {
+    if (manuais[i].data <= tarefas[j].data) {
+      resultado.push(manuais[i])
+      i++
+    } else {
+      resultado.push(tarefas[j])
+      j++
+    }
+  }
+  while (i < manuais.length) resultado.push(manuais[i++])
+  while (j < tarefas.length) resultado.push(tarefas[j++])
+
+  return resultado
 }
 
 export type Agenda2Agrupada = Record<AgendaBucket, Agenda2Item[]>
@@ -150,6 +241,10 @@ function normalizarNomeParaComparacao(texto: string): string {
  * (`item.data === candidato.data`), imune a fuso — nenhuma conversão para
  * objeto de data. `ignorarId` exclui o próprio item da checagem (uso: tela
  * de edição). Checagem feita sobre a lista já carregada, sem ida ao banco.
+ *
+ * Desde a quick 261103-j1v a lista carregada também traz os itens de
+ * tarefa das fichas, então o aviso os enxerga; para eles `nomeCliente` é o
+ * nome EXIBIDO (Nome Fantasia, senão razão social) e a comparação é por ele.
  */
 export function existeItemParecido(
   itens: Agenda2Item[],
