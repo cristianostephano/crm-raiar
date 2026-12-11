@@ -267,3 +267,14 @@ Phases execute in numeric order: 31 → 32 → 33
 | 33. Agenda Atual sem Visitas Automáticas de Clientes Ativos | v1.8 | 4/4 | Complete    | 2026-10-04 |
 
 *Marcos v1.0–v1.7 arquivados em `.planning/milestones/`.*
+
+### Phase 34: Integrar o funil com a Agenda do vendedor: visitas de clientes ganhos, tarefas de prospecção, mudança de etapa e data da reunião do cartão
+
+**Goal:** [To be planned]
+**Requirements**: TBD
+**Depends on:** Phase 33
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 34 to break down)
