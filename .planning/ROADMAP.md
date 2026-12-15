@@ -288,3 +288,14 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + passos do dono ("Reunião" em Configurações, SQL agregado) e decisão antes da staging (não autônomo)
+
+## Backlog
+
+### Phase 999.1: Colocar horários na agenda (BACKLOG)
+
+**Goal:** [Captured for future planning] Permitir horário (hora de início/fim) nos itens da Agenda do vendedor, além da data. Não faz parte da Fase 34.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd-review-backlog when ready)
