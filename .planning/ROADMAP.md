@@ -270,8 +270,8 @@ Phases execute in numeric order: 31 → 32 → 33
 
 ### Phase 34: Integrar o funil com a Agenda do vendedor: visitas de clientes ganhos, tarefas de prospecção, mudança de etapa e data da reunião do cartão
 
-**Goal:** [To be planned]
-**Requirements**: TBD
+**Goal:** Tarefas abertas de clientes em andamento e ganhos (exceto perdidos e encerrados) aparecem na Agenda do vendedor, com ou sem data (as sem data como item de hoje pedindo uma data); o selo do menu conta as mesmas; ao mover um cartão de etapa o sistema sugere, sem obrigar, marcar uma tarefa com data — exceto ao entrar em '1ª venda concluída' (decisão do dono D-08). Sem migration, sem mexer em mover_card_funil; visitas automáticas de clientes ganhos continuam fora (D-03).
+**Requirements**: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-BADGE
 **Depends on:** Phase 33
 **Plans:** 6 plans
 
