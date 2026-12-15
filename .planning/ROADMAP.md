@@ -278,13 +278,13 @@ Phases execute in numeric order: 31 → 32 → 33
 Plans:
 
 **Wave 1**
-- [ ] 34-01-PLAN.md — Agenda lê as tarefas abertas sem data (item de hoje "Sem data — defina uma", nunca atrasado) e o selo do menu passa a contá-las (D-01, D-02, D-BADGE)
+- [ ] 34-01-PLAN.md — Agenda lê as tarefas abertas sem data (item de hoje "Sem data — defina uma", nunca atrasado), o selo do menu passa a contá-las e clientes perdidos saem de todas as leituras e do selo (D-01, D-02, D-06, D-BADGE)
 - [ ] 34-02-PLAN.md — Validação zod de adicionarTarefa/atualizarDataTarefa antes do banco, sem mudar o retorno (D-01, D-05)
-- [ ] 34-03-PLAN.md — Regra pura de quando sugerir + janela "Quer marcar uma tarefa com data?" (D-05, D-04; assunções OQ-3/OQ-4)
+- [ ] 34-03-PLAN.md — Regra pura de quando sugerir + janela "Quer marcar uma tarefa com data?" (D-05, D-04; decisões do dono D-07 Supervisor também recebe, D-08 nada na "1ª venda concluída")
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 34-04-PLAN.md — Tela da Agenda: etiqueta "Sem data — defina uma" e botão "Definir data" na Lista e no calendário (D-01)
-- [ ] 34-05-PLAN.md — Kanban abre a sugestão depois de um movimento confirmado (setas e arrastar), sem tocar em mover_card_funil (D-05)
+- [ ] 34-04-PLAN.md — Tela da Agenda: etiqueta "Sem data — defina uma" e botão "Definir data" na Lista, na visão Dia e no diálogo do dia (D-01, D-09)
+- [ ] 34-05-PLAN.md — Kanban abre a sugestão depois de um movimento confirmado (setas e arrastar), para vendedor e Supervisor, sem tocar em mover_card_funil (D-05, D-07, D-08)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + decisão do dono antes da staging (não autônomo)
+- [ ] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + passos do dono ("Reunião" em Configurações, SQL agregado) e decisão antes da staging (não autônomo)

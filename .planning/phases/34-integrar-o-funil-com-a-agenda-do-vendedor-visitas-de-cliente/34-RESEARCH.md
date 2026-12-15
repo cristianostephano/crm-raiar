@@ -267,12 +267,12 @@ Não aplicável (não é rename/refactor/migration; nenhum dado armazenado muda 
 
 ### Pitfall 3: "Hoje" fica gigante no primeiro dia (inclusive para o Supervisor)
 **What goes wrong:** todas as tarefas abertas sem data do histórico entram em "Hoje" de uma vez (j1v já subiu os atrasados de 172 para ~235). O Supervisor com "Todos os vendedores" vê as do time inteiro.
-**How to avoid:** (a) dono roda o SQL agregado da seção LGPD para saber o tamanho ANTES; (b) a seção "Hoje" já tem contador `Hoje (n)`; (c) a etiqueta + "Definir data" fazem o item sair do dia com 1 clique; (d) combinar com o dono a faxina (como em j1v-(j)); (e) opção a decidir: excluir clientes `perdido` (ver OQ-2).
+**How to avoid:** (a) dono roda o SQL agregado da seção LGPD para saber o tamanho ANTES; (b) a seção "Hoje" já tem contador `Hoje (n)`; (c) a etiqueta + "Definir data" fazem o item sair do dia com 1 clique; (d) combinar com o dono a faxina (como em j1v-(j)); (e) excluir clientes `perdido` — RESOLVED: D-06 (excluídos).
 **Warning signs:** `Hoje (n)` com n de três dígitos no Preview.
 
 ### Pitfall 4: Tarefas de cliente PERDIDO e ganho
 **What goes wrong:** a leitura atual exclui só `encerrado`. Cliente `perdido` some do Kanban (`kanban-sem-perdidos`) mas suas tarefas abertas continuam aparecendo na Agenda (já acontece para as com data) e agora também as sem data, "obrigando" a definir data de um cliente perdido. Cliente `ganho` mantém tarefas legítimas.
-**How to avoid:** decisão do dono (OQ-2). Se for excluir, usar `.not("clientes.status_acompanhamento", "in", "(encerrado,perdido)")` em TODAS as leituras sem data E no selo (para continuar iguais), com teste de paridade.
+**How to avoid:** decisão do dono (OQ-2). Se for excluir, usar `.not("clientes.status_acompanhamento", "in", "(encerrado,perdido)")` em TODAS as leituras sem data E no selo (para continuar iguais), com teste de paridade. **RESOLVED → D-06:** excluir perdidos em TODAS as leituras da Agenda (com e sem data) e no selo — plano 34-01. Os exemplos de código deste documento que ainda mostram só "encerrado" ficam superados por D-06.
 
 ### Pitfall 5: Aviso de "visita parecida" enxerga itens sem data
 `existeItemParecido` compara nome + data como texto; item sem data tem `data = hoje`, então o formulário "Adicionar visita" de hoje avisa "parecida" para um cliente que só tem tarefa sem data. **How to avoid:** `existeItemParecido` ignora `item.tarefa?.semData`. Teste puro novo em `tests/agenda2/itens-tarefas.test.ts`.
@@ -366,18 +366,25 @@ return mesclarAgenda2PorData(comData.map((r) => mapRow(r)), semData.map((r) => m
 | A5 | Após `adicionarTarefa`/`atualizarDataTarefa`, `revalidatePath("/clientes")` + `("/agenda-2")` refresca o selo do layout na própria navegação; no pior caso o selo atualiza na próxima navegação | Pattern 4/5 | Baixo (selo defasado até navegar) |
 | A6 | Na produção existe (ou não) um tipo "Reunião" criado pelo Supervisor em Configurações; só os seeds `Visitar`/`Mandar mensagem` são verificáveis no repositório | OQ-1 | Se não existir, vendedor não acha "Reunião" no diálogo; dono precisa criar em Configurações |
 
-## Open Questions
+## Open Questions (RESOLVED: OQ-2..OQ-6 pelo dono em 2026-12-15 = D-06..D-09 no CONTEXT.md; OQ-1 e OQ-7 são passos manuais do dono antes da staging, checkpoint 34-06)
 
 1. **OQ-1 — Tipo "Reunião" existe em produção?**
    - What we know: seeds de `0002` só têm "Visitar" e "Mandar mensagem" [VERIFIED]; nenhuma migration insere "Reunião" (o "Reunião por vídeo" de 0022 é outro catálogo, `motivos_conclusao_remota`). `tipos_tarefa` é CRUD do Supervisor (RLS só `is_supervisor()` escreve) e há tela em Configurações (`app/actions/listas.ts`).
    - What's unclear: se o Supervisor já criou "Reunião".
    - Recommendation: NÃO decidir no plano. Pedir ao dono: "Crie o tipo 'Reunião' em Configurações antes da conferência" (zero código, zero migration, D-04). Consulta só-leitura que ele pode rodar (sem dado pessoal): `select nome, ativo from tipos_tarefa order by nome;`. O diálogo deve deixar escolher QUALQUER tipo.
+   - **RESOLVED (como passo do dono):** depende de acesso à produção; fica como passo explícito do dono no checkpoint 34-06 — criar "Reunião" em Configurações ANTES de conferir o Preview (sem migration, D-04). Os SUMMARY de 34-03, 34-05 e 34-06 repetem a nota.
 2. **OQ-2 — Tarefas de clientes PERDIDOS entram como "sem data" em hoje?** Hoje só `encerrado` é excluído. Recomendação: perguntar ao dono; se excluir, aplicar igualmente a Lista, calendário e selo.
+   - **RESOLVED → D-06 (dono, 2026-12-15):** NÃO entram — nem com data, nem sem data, nem no selo; ficam só na ficha. Plano 34-01 aplica `.not("clientes.status_acompanhamento", "in", "(encerrado,perdido)")` nas 4 consultas (Lista com data, sem data, calendário com data, selo), a partir de uma constante privada, com teste de paridade; valores conferidos no enum (`0002` + `0035`).
 3. **OQ-3 — A sugestão aparece também quando o Supervisor move o cartão?** RLS permite (Supervisor edita todos). Mas a tarefa criada cai na Agenda do vendedor responsável. Recomendação: mostrar só se `callerRole === "vendedor"`?? — decisão do dono; o código suporta qualquer das duas (`showResponsavel` já distingue o papel dentro de `KanbanBoard`).
+   - **RESOLVED → D-07 (dono, 2026-12-15):** o Supervisor TAMBÉM recebe a sugestão; a regra pura (34-03) não recebe papel e o Kanban (34-05) não o consulta.
 4. **OQ-4 — Sugerir também ao mover para "1ª venda concluída"?** Nessa etapa abre o fluxo de ganho (`GanhoFrequenciaDialog` via ficha) e a Fase 33/D-03 trata visitas de ganhos fora da Agenda. Recomendação: suprimir a sugestão quando `destino === ETAPA_FINAL` e perguntar ao dono.
+   - **RESOLVED → D-08 (dono, 2026-12-15):** NÃO sugerir ao entrar em "1ª venda concluída" (`SUGERIR_TAREFA_NA_ETAPA_FINAL = false`, citada como decisão do dono).
 5. **OQ-5 — "Definir data" também nos cartões do calendário (Dia/diálogo do dia)?** Recomendação: sim no `Agenda2CalendarioDia`/diálogo (mesmo `Agenda2ItemRow`, handler repassado como `onAbrirFicha` já é), mas é opcional para o MVP da fase; mínimo = Lista.
+   - **RESOLVED → D-09 (dono, 2026-12-15):** "Definir data" na Lista, na visão Dia e no diálogo do dia; não nas grades de Semana/Mês (plano 34-04).
 6. **OQ-6 — Desmarcar uma tarefa sem data recém-concluída pela Agenda?** Hoje só pela ficha (Pitfall 8). Recomendação: manter assim.
+   - **RESOLVED → D-09 (dono, 2026-12-15):** desfazer a conclusão de tarefa sem data só na ficha (plano 34-04).
 7. **OQ-7 — Quantas tarefas abertas sem data existem hoje?** Dono pode rodar o SQL agregado da seção LGPD; decide se precisa de faxina antes de publicar.
+   - **RESOLVED (como passo do dono):** depende de acesso à produção; o dono roda o SQL agregado ANTES de escolher `enviar-para-staging` no checkpoint 34-06; se o número for alto, o dono decide (nenhuma mitigação de código nesta fase).
 
 ## Environment Availability
 
@@ -506,7 +513,7 @@ Observações [VERIFIED: SUMMARY j1v e vitest.config.ts]: `npm test` roda a suí
 1. Supervisor em "Hoje" passa a ver (com nome do vendedor) as tarefas sem data do time inteiro — já é o comportamento de j1v para as com data; confirmar que é desejado.
 2. "Abrir ficha" a partir da Agenda expõe contato/telefone/e-mail do cliente na tela; é a mesma ficha do funil, sem ampliação. Reforço de j1v: não tirar foto/compartilhar a tela fora da empresa; Preview da staging usa dados reais → confirmar Vercel Authentication ligada antes de abrir o link (pendência W5).
 3. Teste ao vivo de RLS (item iii-c) escreve dados de teste no banco real; precisa de aprovação.
-4. Tarefas de clientes perdidos aparecendo como obrigação (OQ-2) = tratamento além da finalidade? Avaliar.
+4. Tarefas de clientes perdidos aparecendo como obrigação (OQ-2) = tratamento além da finalidade? Avaliar. **RESOLVED → D-06:** o dono decidiu tirá-las da Agenda e do selo (ficam só na ficha).
 5. Retenção: tarefas sem data antigas ficam indefinidamente; a faxina (e o botão de limpar em massa, adiado) ajuda na minimização.
 6. SQL agregado só-leitura que o DONO pode rodar no SQL Editor (sem nomes/telefones/razão social):
 ```sql

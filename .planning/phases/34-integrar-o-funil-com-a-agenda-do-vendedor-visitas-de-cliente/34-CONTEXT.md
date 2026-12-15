@@ -19,6 +19,11 @@ Tudo que o vendedor marcou como TAREFA na ficha/funil dos clientes precisa apare
 - **D-04:** Data da reunião do cartão = usar o recurso de TAREFA que já existe (tipo de tarefa "Reunião"/similar com data). NENHUM campo novo no cartão e nenhuma migration para isso.
 - **D-05:** Ao mover o cartão de etapa, o sistema apenas SUGERE ("quer marcar uma tarefa com data?"); o vendedor decide. Nada é criado automaticamente. NÃO se mexe em `mover_card_funil` (função mais crítica do funil).
 
+- **D-06 (decidido pelo dono em 2026-12-15, OQ-2):** Tarefas de clientes PERDIDOS NÃO entram na Agenda (nem as sem data); ficam só na ficha. Vale para as leituras da Agenda e para o selo.
+- **D-07 (OQ-3):** O Supervisor também recebe a sugestão ao mover cartão, igual ao vendedor (D-05 sem exceção por papel).
+- **D-08 (OQ-4):** Ao mover para "1ª venda concluída" NÃO se sugere tarefa (exceção decidida pelo dono).
+- **D-09 (OQ-5/OQ-6):** "Definir data" na Lista, no Dia e no diálogo do dia (não em Semana/Mês); concluir tarefa sem data pela Agenda só se desfaz na ficha.
+
 ### Claude's Discretion
 - Como o item "sem data" é lido (leitura direta de `tarefas` como em j1v, sem migration) e como concluir/definir data ali.
 - Texto/forma da sugestão ao mover etapa (diálogo simples, sem bloquear o movimento).
