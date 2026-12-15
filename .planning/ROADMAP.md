@@ -273,8 +273,18 @@ Phases execute in numeric order: 31 → 32 → 33
 **Goal:** [To be planned]
 **Requirements**: TBD
 **Depends on:** Phase 33
-**Plans:** 0 plans
+**Plans:** 6 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 34 to break down)
+**Wave 1**
+- [ ] 34-01-PLAN.md — Agenda lê as tarefas abertas sem data (item de hoje "Sem data — defina uma", nunca atrasado) e o selo do menu passa a contá-las (D-01, D-02, D-BADGE)
+- [ ] 34-02-PLAN.md — Validação zod de adicionarTarefa/atualizarDataTarefa antes do banco, sem mudar o retorno (D-01, D-05)
+- [ ] 34-03-PLAN.md — Regra pura de quando sugerir + janela "Quer marcar uma tarefa com data?" (D-05, D-04; assunções OQ-3/OQ-4)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 34-04-PLAN.md — Tela da Agenda: etiqueta "Sem data — defina uma" e botão "Definir data" na Lista e no calendário (D-01)
+- [ ] 34-05-PLAN.md — Kanban abre a sugestão depois de um movimento confirmado (setas e arrastar), sem tocar em mover_card_funil (D-05)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + decisão do dono antes da staging (não autônomo)
