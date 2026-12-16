@@ -31,6 +31,7 @@ vi.mock("@/app/actions/agenda2", () => ({
 // do cliente (molde de tests/funil/ganhos-list.test.tsx).
 vi.mock("@/app/actions/tarefas", () => ({
   toggleTarefa: vi.fn(),
+  atualizarDataTarefa: vi.fn(),
 }))
 
 vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
@@ -51,7 +52,7 @@ vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
   },
 }))
 
-import { toggleTarefa } from "@/app/actions/tarefas"
+import { atualizarDataTarefa, toggleTarefa } from "@/app/actions/tarefas"
 import {
   concluirAgenda2Item,
   getAgenda2Action,
@@ -448,6 +449,38 @@ describe("Agenda2Calendario — tarefas das fichas (quick 261103-j1v)", () => {
     expect(mockedToggle).toHaveBeenCalledWith("t1", true)
     expect(mockedConcluir).not.toHaveBeenCalled()
     expect(screen.queryByText("Concluir visita")).not.toBeInTheDocument()
+  })
+
+  it("dia-definir-data (Fase 34, D-01): na visão Dia de hoje, o cartão sem data mostra 'Definir data' e escolher hoje chama atualizarDataTarefa(id cru, AAAA-MM-DD)", async () => {
+    simularLeituras([
+      tarefa({
+        id: "tarefa-s1",
+        tarefa: {
+          tarefaId: "s1",
+          clienteId: "c1",
+          tipoNome: "Visitar",
+          semData: true,
+        },
+      }),
+    ])
+    vi.mocked(atualizarDataTarefa).mockReset()
+    vi.mocked(atualizarDataTarefa).mockResolvedValue({ data: { id: "s1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    fireEvent.click(screen.getByRole("button", { name: "Dia" }))
+    await waitFor(() => expect(mockedPeriodo).toHaveBeenCalledTimes(1))
+    await screen.findAllByText("Padaria Sol")
+
+    fireEvent.click(screen.getByText("Definir data"))
+    const botaoDoDia = document.querySelector(
+      `[data-day="${new Date().toLocaleDateString()}"]`
+    )
+    expect(botaoDoDia).not.toBeNull()
+    fireEvent.click(botaoDoDia as Element)
+
+    await waitFor(() => expect(atualizarDataTarefa).toHaveBeenCalledTimes(1))
+    expect(atualizarDataTarefa).toHaveBeenCalledWith("s1", "2026-08-14")
   })
 
   it("dialogo-do-dia: Concluir da tarefa age ali mesmo (diálogo continua); Abrir ficha fecha o diálogo e abre a ficha", async () => {

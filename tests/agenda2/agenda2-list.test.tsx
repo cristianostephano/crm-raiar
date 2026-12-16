@@ -23,6 +23,7 @@ vi.mock("@/app/actions/agenda2", () => ({
 // do cliente (molde de tests/funil/ganhos-list.test.tsx).
 vi.mock("@/app/actions/tarefas", () => ({
   toggleTarefa: vi.fn(),
+  atualizarDataTarefa: vi.fn(),
 }))
 
 type FichaProps = {
@@ -67,9 +68,10 @@ vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
   },
 }))
 
-import { toggleTarefa } from "@/app/actions/tarefas"
+import { atualizarDataTarefa, toggleTarefa } from "@/app/actions/tarefas"
 import {
   apagarAgenda2Item,
+  atualizarAgenda2Item,
   concluirAgenda2Item,
   criarAgenda2Item,
   desmarcarAgenda2Item,
@@ -83,6 +85,7 @@ const mockedConcluir = vi.mocked(concluirAgenda2Item)
 const mockedDesmarcar = vi.mocked(desmarcarAgenda2Item)
 const mockedApagar = vi.mocked(apagarAgenda2Item)
 const mockedPeriodo = vi.mocked(getAgenda2PeriodoAction)
+const mockedAtualizar = vi.mocked(atualizarAgenda2Item)
 
 /** Datas relativas ao relógio real do teste (nunca literais fixas) — mesmo
  * precedente de tests/agenda/agenda-list.test.tsx. */
@@ -823,5 +826,110 @@ describe("Agenda2List — tarefas das fichas (quick 261103-j1v)", () => {
       await within(dialogo).findByText(/Já existe um item parecido para/)
     ).toBeInTheDocument()
     expect(mockedCriar).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Fase 34 (D-01) — tarefa aberta SEM data na Lista: etiqueta em "Hoje" e
+ * "Definir data" pela MESMA ação da ficha (`atualizarDataTarefa`), com recarga.
+ */
+const mockedDefinirData = vi.mocked(atualizarDataTarefa)
+
+describe("Agenda2List — tarefa sem data (Fase 34, D-01)", () => {
+  beforeEach(() => {
+    mockedGet.mockReset()
+    mockedConcluir.mockReset()
+    mockedDesmarcar.mockReset()
+    mockedApagar.mockReset()
+    mockedPeriodo.mockReset()
+    mockedToggle.mockReset()
+    mockedCriar.mockReset()
+    mockedDefinirData.mockReset()
+    mockedAtualizar.mockReset()
+    fichaState.props = null
+    nextTarefa = 0
+  })
+
+  function buildSemData(partial: Partial<Agenda2Item> = {}): Agenda2Item {
+    nextTarefa += 1
+    const tarefaId = `s${nextTarefa}`
+    return buildItem({
+      id: `tarefa-${tarefaId}`,
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      data: dataRelativa(0),
+      atualizadoEm: dataRelativa(0),
+      tarefa: {
+        tarefaId,
+        clienteId: `c${nextTarefa}`,
+        tipoNome: "Visitar",
+        semData: true,
+      },
+      ...partial,
+    })
+  }
+
+  it("hoje-com-etiqueta: aparece em 'Hoje (1)' com 'Sem data — defina uma' e sem seção Atrasado", async () => {
+    mockedGet.mockResolvedValueOnce({ data: [buildSemData()] })
+
+    const { container } = renderList()
+
+    expect(await screen.findByText("Hoje (1)")).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-sem-data"]')
+    ).toHaveTextContent("Sem data — defina uma")
+    expect(screen.queryByText(/^Atrasado \(/)).not.toBeInTheDocument()
+  })
+
+  it("definir-data: 'Definir data' + hoje chama atualizarDataTarefa(id cru, AAAA-MM-DD) uma vez e relê a Agenda; nenhuma ação manual", async () => {
+    mockedGet.mockResolvedValue({ data: [buildSemData()] })
+    mockedDefinirData.mockResolvedValueOnce({ data: { id: "s1" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+
+    selecionarDataNoCalendario("Definir data", new Date())
+
+    await vi.waitFor(() => expect(mockedDefinirData).toHaveBeenCalledTimes(1))
+    expect(mockedDefinirData).toHaveBeenCalledWith(
+      "s1",
+      format(new Date(), "yyyy-MM-dd")
+    )
+    await vi.waitFor(() => expect(mockedGet).toHaveBeenCalledTimes(2))
+    expect(mockedAtualizar).not.toHaveBeenCalled()
+    expect(mockedToggle).not.toHaveBeenCalled()
+  })
+
+  it("definir-data-erro: result.error e exceção mostram o alerta fixo", async () => {
+    mockedGet.mockResolvedValue({ data: [buildSemData()] })
+    mockedDefinirData.mockResolvedValueOnce({ error: { code: "generic" } })
+
+    renderList()
+    await screen.findByText("Hoje (1)")
+    selecionarDataNoCalendario("Definir data", new Date())
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível salvar. Tente novamente."
+    )
+
+    mockedDefinirData.mockRejectedValueOnce(new Error("rede"))
+    selecionarDataNoCalendario("Definir data", new Date())
+
+    await vi.waitFor(() => expect(mockedDefinirData).toHaveBeenCalledTimes(2))
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível salvar. Tente novamente."
+    )
+  })
+
+  it("supervisor: vê a etiqueta mas não o botão 'Definir data'", async () => {
+    mockedGet.mockResolvedValueOnce({ data: [buildSemData()] })
+
+    const { container } = renderList({ isSupervisor: true })
+
+    expect(await screen.findByText("Hoje (1)")).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-sem-data"]')
+    ).not.toBeNull()
+    expect(screen.queryByText("Definir data")).not.toBeInTheDocument()
   })
 })
