@@ -81,6 +81,11 @@ const MSG_CARREGAR_CALENDARIO =
  * leitura ou troca de período). Cada resposta carrega a `chave` do período
  * que a pediu, então uma resposta de outro período nunca é mostrada
  * (Pitfall 6).
+ *
+ * Fase 34 (D-01): a leitura do período traz também as tarefas sem data (só
+ * quando o período contém hoje). "Definir data" existe na visão Dia e no
+ * diálogo do dia (D-09); as grades de Semana e Mês não ganham o botão — o
+ * clique no dia abre o diálogo com o cartão completo.
  */
 export function Agenda2Calendario({
   visao,
@@ -95,6 +100,7 @@ export function Agenda2Calendario({
   onConcluir,
   onDesmarcar,
   onAbrirFicha,
+  onDefinirData,
   now = new Date(),
 }: {
   visao: AgendaVisao
@@ -110,6 +116,11 @@ export function Agenda2Calendario({
   onDesmarcar: (item: Agenda2Item) => void
   /** Abre a ficha do cliente de uma tarefa do cliente (opcional). */
   onAbrirFicha?: (item: Agenda2Item) => void
+  /**
+   * Fase 34 (D-01): define a data de uma tarefa sem data. Repassada à visão Dia
+   * e ao diálogo do dia; quem grava é a tela (Agenda2List).
+   */
+  onDefinirData?: (item: Agenda2Item, data: Date) => void
   now?: Date
 }) {
   const [referencia, setReferencia] = useState(now)
@@ -310,6 +321,7 @@ export function Agenda2Calendario({
           onConcluir={onConcluir}
           onDesmarcar={onDesmarcar}
           onAbrirFicha={onAbrirFicha}
+          onDefinirData={onDefinirData}
           now={now}
         />
       </div>
@@ -355,6 +367,7 @@ export function Agenda2Calendario({
               onConcluir={handleConcluirDoDialogo}
               onDesmarcar={onDesmarcar}
               onAbrirFicha={onAbrirFicha ? handleAbrirFichaDoDialogo : undefined}
+              onDefinirData={onDefinirData}
               now={now}
             />
           </DialogContent>

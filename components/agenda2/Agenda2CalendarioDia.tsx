@@ -21,6 +21,9 @@ import { estaAtrasadoAgenda2, type Agenda2Item } from "@/lib/agenda2/itens"
  *
  * Quick 261103-j1v: `onAbrirFicha` (opcional) é repassada ao cartão, que só
  * mostra o botão "Abrir ficha" para tarefas do cliente.
+ *
+ * Fase 34 (D-01): `onDefinirData` (opcional) é repassada ao cartão, que só
+ * mostra "Definir data" para tarefa sem data e só com `podeAlterar`.
  */
 export function Agenda2CalendarioDia({
   itens,
@@ -32,6 +35,7 @@ export function Agenda2CalendarioDia({
   onConcluir,
   onDesmarcar,
   onAbrirFicha,
+  onDefinirData,
   now = new Date(),
 }: {
   itens: Agenda2Item[]
@@ -44,6 +48,8 @@ export function Agenda2CalendarioDia({
   onDesmarcar: (item: Agenda2Item) => void
   /** Quick 261103-j1v: abre a ficha do cliente (só vale para tarefas do cliente). */
   onAbrirFicha?: (item: Agenda2Item) => void
+  /** Fase 34 (D-01): define a data de uma tarefa sem data (quem chama grava). */
+  onDefinirData?: (item: Agenda2Item, data: Date) => void
   now?: Date
 }) {
   if (itens.length === 0) {
@@ -69,6 +75,9 @@ export function Agenda2CalendarioDia({
           onConcluir={() => onConcluir(item)}
           onDesmarcar={() => onDesmarcar(item)}
           onAbrirFicha={onAbrirFicha ? () => onAbrirFicha(item) : undefined}
+          onDefinirData={
+            onDefinirData ? (data) => onDefinirData(item, data) : undefined
+          }
         />
       ))}
     </div>
