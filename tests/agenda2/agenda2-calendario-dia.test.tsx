@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react"
+import { format } from "date-fns"
 import type { ComponentProps } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -137,5 +138,65 @@ describe("Agenda2CalendarioDia", () => {
     renderDia({ itens: [buildItem()], showResponsavel: true })
 
     expect(screen.getByText("Ana Souza")).toBeInTheDocument()
+  })
+})
+
+/** Fase 34 (D-01) — "Definir data" chega ao cartão da tarefa sem data. */
+describe("Agenda2CalendarioDia — Definir data (Fase 34, D-01)", () => {
+  function itemSemData(): Agenda2Item {
+    return buildItem({
+      id: "tarefa-s-1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      tarefa: {
+        tarefaId: "s-1",
+        clienteId: "c-1",
+        tipoNome: "Visitar",
+        semData: true,
+      },
+    })
+  }
+
+  function seletorDoDia(data: Date): string {
+    return `[data-day="${data.toLocaleDateString()}"]`
+  }
+
+  it("repassa-item: clicar 'Definir data' e o dia de hoje chama onDefinirData com o próprio item e a data", () => {
+    const item = itemSemData()
+    const onDefinirData = vi.fn()
+    renderDia({ itens: [item], onDefinirData })
+
+    fireEvent.click(screen.getByText("Definir data"))
+    const hoje = new Date()
+    const botaoDoDia = document.querySelector(seletorDoDia(hoje))
+    expect(botaoDoDia).not.toBeNull()
+    fireEvent.click(botaoDoDia as Element)
+
+    expect(onDefinirData).toHaveBeenCalledTimes(1)
+    const [itemRecebido, dataRecebida] = onDefinirData.mock.calls[0] as [
+      Agenda2Item,
+      Date,
+    ]
+    expect(itemRecebido).toBe(item)
+    expect(format(dataRecebida, "yyyy-MM-dd")).toBe(format(hoje, "yyyy-MM-dd"))
+  })
+
+  it("sem-prop: sem onDefinirData só a etiqueta aparece, sem 'Definir data'", () => {
+    const { container } = renderDia({ itens: [itemSemData()] })
+
+    expect(
+      container.querySelector('[data-slot="agenda2-sem-data"]')
+    ).not.toBeNull()
+    expect(screen.queryByText("Definir data")).not.toBeInTheDocument()
+  })
+
+  it("somente-leitura: podeAlterar false não mostra 'Definir data'", () => {
+    renderDia({
+      podeAlterar: false,
+      itens: [itemSemData()],
+      onDefinirData: vi.fn(),
+    })
+
+    expect(screen.queryByText("Definir data")).not.toBeInTheDocument()
   })
 })
