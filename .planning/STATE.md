@@ -5,15 +5,15 @@ milestone_name: Agenda 2
 current_phase: 34
 current_phase_name: integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente
 status: executing
-stopped_at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
-last_updated: "2026-12-16T21:04:08.417Z"
+stopped_at: Completed 34-03-PLAN.md
+last_updated: "2026-12-16T21:13:08.279Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 34 execution started
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 25
-  completed_plans: 21
+  completed_plans: 22
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-09-28)
 ## Current Position
 
 Phase: 34 (integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 34 execution started
 
@@ -143,6 +143,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 33 P04 | sessao em 3 partes | 3 tasks | 0 files |
 | Phase 34 P01 | 12min | 3 tasks | 5 files |
 | Phase 34 P02 | 6min | 2 tasks | 4 files |
+| Phase 34 P03 | 15min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -391,6 +392,7 @@ Recent decisions affecting current work:
 - [Phase 33]: Pendencias do dono: prazo de guarda das visitas escondidas (LGPD), texto de apoio do dia fixo no ClienteDetailSheet (~linha 1318), limpeza do conjunto dormente, decisao sobre contas semente — Itens adiados registrados no 33-04-SUMMARY
 - [Phase 34]: Phase 34-01: D-06 encerrado+perdido fora de todas as leituras da Agenda e do selo por uma constante privada; filtro de dono do selo e apresentacao (fronteira = RLS)
 - [Phase 34-02]: Zod so confere formato (uuid e AAAA-MM-DD); autorizacao das acoes de tarefa continua so na RLS; recusa devolve generic fixo sem eco
+- [Phase 34]: 34-03: D-07 regra sem papel (Supervisor tambem recebe a sugestao); D-08 sem sugestao ao entrar em 1a venda concluida (constante SUGERIR_TAREFA_NA_ETAPA_FINAL=false)
 
 ### Pending Todos
 
@@ -511,8 +513,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-16T21:04:02.267Z
-Stopped at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
+Last session: 2026-12-16T21:13:08.248Z
+Stopped at: Completed 34-03-PLAN.md
 Resume file: .planning/phases/33-agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos/33-CONTEXT.md
 
 - Roadmap v1.8 criado (Fases 31-33). Próximo passo: `/gsd-discuss-phase 31` (Discuss obrigatório antes do Plan — inclui o alerta de LGPD da Fase 31).
