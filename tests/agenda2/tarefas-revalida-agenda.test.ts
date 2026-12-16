@@ -65,6 +65,13 @@ import {
   toggleTarefa,
 } from "@/app/actions/tarefas"
 
+// Fase 34 (34-02): adicionarTarefa/atualizarDataTarefa agora recusam id que não
+// é uuid antes do banco, então os casos dessas duas ações usam uuids
+// inventados (mudança de propósito; toggle/remover seguem com "t1").
+const UUID_CLIENTE = "3f1c2a4e-8b7d-4c1a-9e2f-6a5b4c3d2e1f"
+const UUID_TIPO = "7a9d1b2c-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+const UUID_TAREFA = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+
 beforeEach(() => {
   fromSpy.mockReset()
   updateSpy.mockReset()
@@ -122,7 +129,7 @@ describe("as outras escritas da ficha também revalidam /agenda-2", () => {
   it("adicionarTarefa", async () => {
     singleSpy.mockResolvedValueOnce({ data: { id: "t9" }, error: null })
 
-    await adicionarTarefa("c1", "tipo1", "2026-11-05")
+    await adicionarTarefa(UUID_CLIENTE, UUID_TIPO, "2026-11-05")
 
     expect(revalidateSpy).toHaveBeenCalledWith("/clientes")
     expect(revalidateSpy).toHaveBeenCalledWith("/agenda-2")
@@ -131,7 +138,7 @@ describe("as outras escritas da ficha também revalidam /agenda-2", () => {
   it("atualizarDataTarefa", async () => {
     maybeSingleSpy.mockResolvedValueOnce({ data: { id: "t1" }, error: null })
 
-    await atualizarDataTarefa("t1", "2026-11-06")
+    await atualizarDataTarefa(UUID_TAREFA, "2026-11-06")
 
     expect(revalidateSpy).toHaveBeenCalledWith("/clientes")
     expect(revalidateSpy).toHaveBeenCalledWith("/agenda-2")

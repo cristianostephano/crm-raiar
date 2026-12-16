@@ -1,5 +1,59 @@
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
+/**
+ * Dublê do banco para as ações (molde de tarefas-revalida-agenda.test.ts),
+ * com `createClient` espionado para afirmar "nem foi chamado" nas recusas.
+ * Nenhum acesso ao banco real.
+ */
+const {
+  createClientSpy,
+  fromSpy,
+  updateSpy,
+  insertSpy,
+  eqSpy,
+  maybeSingleSpy,
+  singleSpy,
+  revalidateSpy,
+} = vi.hoisted(() => ({
+  createClientSpy: vi.fn(),
+  fromSpy: vi.fn(),
+  updateSpy: vi.fn(),
+  insertSpy: vi.fn(),
+  eqSpy: vi.fn(),
+  maybeSingleSpy: vi.fn(),
+  singleSpy: vi.fn(),
+  revalidateSpy: vi.fn(),
+}))
+
+vi.mock("next/cache", () => ({ revalidatePath: revalidateSpy }))
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => {
+    createClientSpy()
+    return {
+      from: (tabela: string) => {
+        fromSpy(tabela)
+        return {
+          update: (valores: Record<string, unknown>) => {
+            updateSpy(valores)
+            return {
+              eq: (campo: string, valor: unknown) => {
+                eqSpy(campo, valor)
+                return { select: () => ({ maybeSingle: maybeSingleSpy }) }
+              },
+            }
+          },
+          insert: (valores: Record<string, unknown>) => {
+            insertSpy(valores)
+            return { select: () => ({ single: singleSpy }) }
+          },
+        }
+      },
+    }
+  },
+}))
+
+import { adicionarTarefa, atualizarDataTarefa } from "@/app/actions/tarefas"
 import {
   adicionarTarefaSchema,
   atualizarDataTarefaSchema,
@@ -162,5 +216,143 @@ describe("schemas das ações de tarefa (Fase 34)", () => {
         expect(JSON.stringify(r2.error.issues)).not.toContain(VALOR_DISTINTIVO)
       }
     })
+  })
+})
+
+describe("ações de tarefa validam antes do banco (Fase 34)", () => {
+  beforeEach(() => {
+    createClientSpy.mockReset()
+    fromSpy.mockReset()
+    updateSpy.mockReset()
+    insertSpy.mockReset()
+    eqSpy.mockReset()
+    maybeSingleSpy.mockReset()
+    singleSpy.mockReset()
+    revalidateSpy.mockReset()
+  })
+
+  function nadaTocouNoBanco() {
+    expect(createClientSpy).not.toHaveBeenCalled()
+    expect(fromSpy).not.toHaveBeenCalled()
+    expect(revalidateSpy).not.toHaveBeenCalled()
+  }
+
+  describe("recusa-adicionar", () => {
+    it.each([
+      ["clienteId fora do formato", "c1", UUID_TIPO, "2026-12-15"],
+      ["tipoTarefaId fora do formato", UUID_CLIENTE, "tipo1", null],
+      ["data de calendário inexistente", UUID_CLIENTE, UUID_TIPO, "2026-02-30"],
+    ] as const)(
+      "%s: generic, sem tocar no banco",
+      async (_titulo, clienteId, tipoTarefaId, data) => {
+        const resultado = await adicionarTarefa(clienteId, tipoTarefaId, data)
+
+        expect(resultado).toEqual({ error: { code: "generic" } })
+        nadaTocouNoBanco()
+      }
+    )
+  })
+
+  describe("recusa-atualizar", () => {
+    it.each([
+      ["tarefaId fora do formato", "t1", "2026-12-15"],
+      ["data em formato brasileiro", UUID_TAREFA, "15/12/2026"],
+    ] as const)(
+      "%s: generic, sem tocar no banco",
+      async (_titulo, tarefaId, data) => {
+        const resultado = await atualizarDataTarefa(tarefaId, data)
+
+        expect(resultado).toEqual({ error: { code: "generic" } })
+        nadaTocouNoBanco()
+      }
+    )
+  })
+
+  it("sem-eco: a resposta de uma recusa não repete o valor enviado", async () => {
+    const r1 = await adicionarTarefa(VALOR_DISTINTIVO, UUID_TIPO, null)
+    const r2 = await atualizarDataTarefa(UUID_TAREFA, VALOR_DISTINTIVO)
+
+    expect(JSON.stringify(r1)).not.toContain(VALOR_DISTINTIVO)
+    expect(JSON.stringify(r2)).not.toContain(VALOR_DISTINTIVO)
+    nadaTocouNoBanco()
+  })
+
+  describe("aceita-adicionar (o que a ficha já envia)", () => {
+    it("com data AAAA-MM-DD grava exatamente as três chaves de hoje", async () => {
+      singleSpy.mockResolvedValueOnce({ data: { id: UUID_TAREFA }, error: null })
+
+      const resultado = await adicionarTarefa(
+        UUID_CLIENTE,
+        UUID_TIPO,
+        "2026-12-15"
+      )
+
+      expect(resultado).toEqual({ data: { id: UUID_TAREFA } })
+      expect(insertSpy).toHaveBeenCalledWith({
+        cliente_id: UUID_CLIENTE,
+        tipo_tarefa_id: UUID_TIPO,
+        data_conclusao: "2026-12-15",
+      })
+      expect(revalidateSpy).toHaveBeenCalledWith("/clientes")
+      expect(revalidateSpy).toHaveBeenCalledWith("/agenda-2")
+    })
+
+    it.each([["string vazia", ""], ["null", null], ["ausente", undefined]])(
+      "data %s grava data_conclusao null (sem data)",
+      async (_titulo, data) => {
+        singleSpy.mockResolvedValueOnce({
+          data: { id: UUID_TAREFA },
+          error: null,
+        })
+
+        const resultado =
+          data === undefined
+            ? await adicionarTarefa(UUID_CLIENTE, UUID_TIPO)
+            : await adicionarTarefa(UUID_CLIENTE, UUID_TIPO, data)
+
+        expect(resultado).toEqual({ data: { id: UUID_TAREFA } })
+        expect(insertSpy).toHaveBeenCalledWith({
+          cliente_id: UUID_CLIENTE,
+          tipo_tarefa_id: UUID_TIPO,
+          data_conclusao: null,
+        })
+      }
+    )
+  })
+
+  describe("aceita-atualizar (o que a ficha e a Agenda enviam)", () => {
+    it("com data grava { data_conclusao } com eq('id')", async () => {
+      maybeSingleSpy.mockResolvedValueOnce({
+        data: { id: UUID_TAREFA },
+        error: null,
+      })
+
+      const resultado = await atualizarDataTarefa(UUID_TAREFA, "2026-12-15")
+
+      expect(resultado).toEqual({ data: { id: UUID_TAREFA } })
+      expect(updateSpy).toHaveBeenCalledWith({ data_conclusao: "2026-12-15" })
+      expect(eqSpy).toHaveBeenCalledWith("id", UUID_TAREFA)
+    })
+
+    it("com null grava { data_conclusao: null } (voltar a sem data)", async () => {
+      maybeSingleSpy.mockResolvedValueOnce({
+        data: { id: UUID_TAREFA },
+        error: null,
+      })
+
+      const resultado = await atualizarDataTarefa(UUID_TAREFA, null)
+
+      expect(resultado).toEqual({ data: { id: UUID_TAREFA } })
+      expect(updateSpy).toHaveBeenCalledWith({ data_conclusao: null })
+    })
+  })
+
+  it("rls-continua: banco com 0 linhas (id alheio) devolve nao_encontrada", async () => {
+    maybeSingleSpy.mockResolvedValueOnce({ data: null, error: null })
+
+    const resultado = await atualizarDataTarefa(UUID_TAREFA, "2026-12-15")
+
+    expect(resultado).toEqual({ error: { code: "nao_encontrada" } })
+    expect(revalidateSpy).not.toHaveBeenCalled()
   })
 })
