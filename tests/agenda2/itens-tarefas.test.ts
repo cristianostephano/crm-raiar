@@ -14,6 +14,7 @@ import {
   mesclarAgenda2PorData,
   MSG_TAREFAS_NAO_CARREGARAM,
   PREFIXO_ID_TAREFA,
+  ROTULO_SEM_DATA,
   ROTULO_TAREFA_DO_CLIENTE,
   vendedoresDaAgenda2,
   visivelNaListaAgenda2,
@@ -235,5 +236,70 @@ describe("existeItemParecido com item de tarefa (P-10)", () => {
         data: "2026-09-28",
       })
     ).toBe(false)
+  })
+})
+
+describe("item sem data (Fase 34, D-01)", () => {
+  // Item que a camada de consulta projeta em "hoje" (2026-09-28) quando a
+  // tarefa aberta da ficha não tem data_conclusao. Dados 100% inventados.
+  function semData(overrides: Partial<Agenda2Item> = {}): Agenda2Item {
+    return tarefa({
+      id: "tarefa-s-1",
+      data: "2026-09-28",
+      tarefa: { tarefaId: "s-1", clienteId: "c-2", tipoNome: "Visitar", semData: true },
+      ...overrides,
+    })
+  }
+
+  it("constantes: rótulo fixo e limite de 90 dias intacto (D-02)", () => {
+    expect(ROTULO_SEM_DATA).toBe("Sem data — defina uma")
+    expect(LIMITE_DIAS_TAREFAS_ATRASADAS).toBe(90)
+  })
+
+  it("agrupar-hoje: item sem data cai em hoje", () => {
+    const s = semData()
+    const agrupado = agruparAgenda2([s], NOW)
+    expect(agrupado.hoje).toEqual([s])
+    expect(agrupado.atrasado).toEqual([])
+    expect(agrupado.proximos).toEqual([])
+  })
+
+  it("agrupar-meia-noite: depois da meia-noite continua em hoje; tarefa com data vira atrasada", () => {
+    const depoisDaMeiaNoite = new Date(2026, 8, 29, 9, 0)
+    const s = semData()
+    const comData = tarefa({ id: "tarefa-t9", data: "2026-09-28" })
+
+    expect(agruparAgenda2([s], depoisDaMeiaNoite).hoje).toEqual([s])
+    expect(agruparAgenda2([s], depoisDaMeiaNoite).atrasado).toEqual([])
+    expect(agruparAgenda2([comData], depoisDaMeiaNoite).atrasado).toEqual([comData])
+  })
+
+  it("nunca-atrasado: sem data não é atrasado nem com data antiga; controle com data é", () => {
+    expect(estaAtrasadoAgenda2(semData({ data: "2026-09-20" }), NOW)).toBe(false)
+    expect(estaAtrasadoAgenda2(tarefa({ data: "2026-09-20" }), NOW)).toBe(true)
+  })
+
+  it("parecido: item sem data não acusa duplicado; controle com data acusa", () => {
+    const candidato = { nomeCliente: "Padaria Sol", data: "2026-09-28" }
+    expect(existeItemParecido([semData()], candidato)).toBe(false)
+    expect(existeItemParecido([tarefa({ data: "2026-09-28" })], candidato)).toBe(true)
+  })
+
+  it("mescla: sem data entra depois das tarefas com data do mesmo dia", () => {
+    const d27 = tarefa({ id: "tarefa-t27", data: "2026-09-27" })
+    const d28 = tarefa({ id: "tarefa-t28", data: "2026-09-28" })
+    const d29 = tarefa({ id: "tarefa-t29", data: "2026-09-29" })
+    const s = semData()
+
+    const a = mesclarAgenda2PorData([d27, d28], [s])
+    expect(a.map((i) => i.id)).toEqual(["tarefa-t27", "tarefa-t28", "tarefa-s-1"])
+
+    const b = mesclarAgenda2PorData([d28, d29], [s])
+    expect(b.map((i) => i.id)).toEqual(["tarefa-t28", "tarefa-s-1", "tarefa-t29"])
+    expect(b).toHaveLength(3)
+  })
+
+  it("visível: item sem data aberto aparece na Lista", () => {
+    expect(visivelNaListaAgenda2(semData(), NOW)).toBe(true)
   })
 })
