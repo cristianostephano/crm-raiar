@@ -73,6 +73,14 @@ import type {
  * entry points end at the same moverCard() call (handleMoverEtapaAdjacente
  * mirrors handleDragEnd's optimism/rollback contract), so no movement logic
  * is ever duplicated between the two.
+ *
+ * Fase 34 (D-05, D-07, D-08): depois de um movimento CONFIRMADO, nos DOIS
+ * pontos (arrastar e setas), abrirSugestaoSeCabivel consulta
+ * deveSugerirTarefa e pode abrir SugerirTarefaDialog ("Quer marcar uma tarefa
+ * com data?") — para vendedor e Supervisor (D-07), nunca ao entrar em "1ª
+ * venda concluída" (D-08). Nada é criado sem o clique em "Marcar tarefa" e a
+ * sugestão nunca desfaz o movimento; moverCard/mover_card_funil seguem
+ * intocados.
  */
 
 /**
@@ -580,6 +588,8 @@ export function KanbanBoard({
     const etapaLabel =
       ETAPAS.find((e) => e.key === targetEtapa)?.label ?? targetEtapa
     showToast("success", `Card movido para "${etapaLabel}".`)
+    // Reordenar dentro da mesma coluna não sugere (a regra devolve false).
+    abrirSugestaoSeCabivel(moving, sourceEtapa, targetEtapa, etapaLabel)
   }
 
   /**
