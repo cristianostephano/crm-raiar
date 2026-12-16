@@ -60,7 +60,10 @@ async function renderDialog() {
 
 async function escolherTipo(nome: string) {
   fireEvent.click(screen.getByRole("combobox", { name: "Tipo de tarefa" }))
-  fireEvent.click(await screen.findByRole("option", { name: nome }))
+  const opcao = await screen.findByRole("option", { name: nome })
+  // Mesmo precedente do Select da Agenda2: pointerDown + click na opção.
+  fireEvent.pointerDown(opcao)
+  fireEvent.click(opcao)
 }
 
 beforeEach(() => {
@@ -94,9 +97,12 @@ describe("SugerirTarefaDialog (D-05, D-04)", () => {
   it("esc: a tecla Escape fecha e nunca cria tarefa", async () => {
     const { onOpenChange } = await renderDialog()
 
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    const dialogo = screen.getByRole("dialog")
+    await waitFor(() => expect(dialogo.contains(document.activeElement)).toBe(true))
+    fireEvent.keyDown(document.activeElement ?? dialogo, { key: "Escape", code: "Escape" })
 
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    // O Dialog da base-ui chama onOpenChange(false, detalhes): confere só o 1º argumento.
+    await waitFor(() => expect(onOpenChange.mock.calls.some((chamada) => chamada[0] === false)).toBe(true))
     expect(mockedAdicionar).not.toHaveBeenCalled()
   })
 
