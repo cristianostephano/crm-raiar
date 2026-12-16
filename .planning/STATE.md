@@ -5,15 +5,15 @@ milestone_name: Agenda 2
 current_phase: 34
 current_phase_name: integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente
 status: executing
-stopped_at: Completed 34-04-PLAN.md
-last_updated: "2026-12-16T21:32:03.838Z"
+stopped_at: Completed 34-05-PLAN.md
+last_updated: "2026-12-16T21:38:21.440Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 34 execution started
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 25
-  completed_plans: 23
+  completed_plans: 24
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-09-28)
 ## Current Position
 
 Phase: 34 (integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 34 execution started
 
@@ -145,6 +145,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 34 P02 | 6min | 2 tasks | 4 files |
 | Phase 34 P03 | 15min | 2 tasks | 4 files |
 | Phase 34 P04 | 14min | 3 tasks | 8 files |
+| Phase 34 P05 | 10min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -395,6 +396,7 @@ Recent decisions affecting current work:
 - [Phase 34-02]: Zod so confere formato (uuid e AAAA-MM-DD); autorizacao das acoes de tarefa continua so na RLS; recusa devolve generic fixo sem eco
 - [Phase 34]: 34-03: D-07 regra sem papel (Supervisor tambem recebe a sugestao); D-08 sem sugestao ao entrar em 1a venda concluida (constante SUGERIR_TAREFA_NA_ETAPA_FINAL=false)
 - [Phase 34]: 34-04 D-09: Definir data na Lista, Dia e dialogo do dia; Semana/Mes sem botao; desfazer conclusao de tarefa sem data so na ficha
+- [Phase 34]: 34-05: Kanban abre a sugestao de tarefa depois do movimento confirmado (setas e arrastar), para vendedor e Supervisor (D-07), nunca na 1a venda concluida (D-08)
 
 ### Pending Todos
 
@@ -515,8 +517,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-16T21:32:03.805Z
-Stopped at: Completed 34-04-PLAN.md
+Last session: 2026-12-16T21:38:21.383Z
+Stopped at: Completed 34-05-PLAN.md
 Resume file: .planning/phases/33-agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos/33-CONTEXT.md
 
 - Roadmap v1.8 criado (Fases 31-33). Próximo passo: `/gsd-discuss-phase 31` (Discuss obrigatório antes do Plan — inclui o alerta de LGPD da Fase 31).

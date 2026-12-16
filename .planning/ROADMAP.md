@@ -273,7 +273,7 @@ Phases execute in numeric order: 31 → 32 → 33
 **Goal:** Tarefas abertas de clientes em andamento e ganhos (exceto perdidos e encerrados) aparecem na Agenda do vendedor, com ou sem data (as sem data como item de hoje pedindo uma data); o selo do menu conta as mesmas; ao mover um cartão de etapa o sistema sugere, sem obrigar, marcar uma tarefa com data — exceto ao entrar em '1ª venda concluída' (decisão do dono D-08). Sem migration, sem mexer em mover_card_funil; visitas automáticas de clientes ganhos continuam fora (D-03).
 **Requirements**: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-BADGE
 **Depends on:** Phase 33
-**Plans:** 4/6 plans executed
+**Plans:** 5/6 plans executed
 
 Plans:
 
@@ -286,7 +286,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 34-04-PLAN.md — Tela da Agenda: etiqueta "Sem data — defina uma" e botão "Definir data" na Lista, na visão Dia e no diálogo do dia (D-01, D-09)
-- [ ] 34-05-PLAN.md — Kanban abre a sugestão depois de um movimento confirmado (setas e arrastar), para vendedor e Supervisor, sem tocar em mover_card_funil (D-05, D-07, D-08)
+- [x] 34-05-PLAN.md — Kanban abre a sugestão depois de um movimento confirmado (setas e arrastar), para vendedor e Supervisor, sem tocar em mover_card_funil (D-05, D-07, D-08)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
