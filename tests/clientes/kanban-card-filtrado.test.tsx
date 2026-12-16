@@ -21,6 +21,11 @@ vi.mock("@/app/actions/funil", () => ({
   moverCard: vi.fn(),
 }))
 
+vi.mock("@/app/actions/tarefas", () => ({
+  adicionarTarefa: vi.fn(),
+  getTiposTarefa: vi.fn(),
+}))
+
 vi.mock("@/components/clientes/ClienteDetailSheet", () => ({
   ClienteDetailSheet: () => null,
 }))
