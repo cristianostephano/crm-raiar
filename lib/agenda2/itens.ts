@@ -45,10 +45,20 @@ import {
  * `Agenda2Item` com o campo opcional `tarefa` preenchido e passam por TODAS
  * as regras acima sem mudança. A única "ordenação" nova é a intercalação de
  * duas listas JÁ ordenadas pelo banco (`mesclarAgenda2PorData`).
+ *
+ * Fase 34 (D-01): tarefas abertas SEM data na ficha também chegam à Agenda,
+ * como item de hoje com `tarefa.semData`. As seções e o atraso tratam
+ * `semData` como "hoje" / "nunca atrasado" sem mexer em `bucketDoItem`
+ * (autoridade única de dia, usada também pela Agenda antiga). Nenhuma leitura
+ * de data a partir de texto neste arquivo.
  */
 
 /** Etiqueta mostrada nos itens que vêm das fichas dos clientes. */
 export const ROTULO_TAREFA_DO_CLIENTE = "Tarefa do cliente"
+
+/** Etiqueta mostrada no lugar da data nos itens de tarefa sem data (Fase 34,
+ * D-01): o dono quer que o vendedor olhe a tarefa e defina uma data. */
+export const ROTULO_SEM_DATA = "Sem data — defina uma"
 
 /** Prefixo do `id` de um item de tarefa: nunca colide com um id manual (uuid
  * puro) e é recusado pela validação de uuid das ações manuais. */
@@ -70,6 +80,11 @@ export type Agenda2TarefaInfo = {
   clienteId: string
   /** Nome do tipo da tarefa (ex.: "Visitar"). */
   tipoNome: string
+  /** Presente só quando a tarefa da ficha está sem `data_conclusao`: a camada
+   * de consulta projeta o item em hoje (São Paulo) e a tela mostra a etiqueta
+   * no lugar da data (Fase 34, D-01). Opcional para não quebrar construtores
+   * existentes. */
+  semData?: true
 }
 
 /** Uma linha de `agenda2_itens`, já mapeada para camelCase pela camada de
@@ -157,7 +172,9 @@ export type Agenda2Agrupada = Record<AgendaBucket, Agenda2Item[]>
  * Reparte a lista recebida nas três seções, numa única passagem, sem
  * ordenar (mesma forma de `agruparAgenda` em `lib/agenda/itens.ts`). A soma
  * dos tamanhos das três seções de saída é sempre igual ao tamanho da lista
- * de entrada (partição verdadeira).
+ * de entrada (partição verdadeira). Item de tarefa sem data (`tarefa.semData`,
+ * Fase 34) cai SEMPRE em "hoje", mesmo se a tela ficar aberta depois da
+ * meia-noite.
  */
 export function agruparAgenda2(
   itens: Agenda2Item[],
@@ -166,7 +183,10 @@ export function agruparAgenda2(
   const agrupado: Agenda2Agrupada = { atrasado: [], hoje: [], proximos: [] }
 
   for (const item of itens) {
-    agrupado[bucketDoItem(item.data, now)].push(item)
+    const bucket: AgendaBucket = item.tarefa?.semData
+      ? "hoje"
+      : bucketDoItem(item.data, now)
+    agrupado[bucket].push(item)
   }
 
   return agrupado
@@ -245,6 +265,8 @@ function normalizarNomeParaComparacao(texto: string): string {
  * Desde a quick 261103-j1v a lista carregada também traz os itens de
  * tarefa das fichas, então o aviso os enxerga; para eles `nomeCliente` é o
  * nome EXIBIDO (Nome Fantasia, senão razão social) e a comparação é por ele.
+ * Item de tarefa sem data (`tarefa.semData`, Fase 34) é ignorado: a data dele
+ * é só a projeção de "hoje", não uma visita marcada.
  */
 export function existeItemParecido(
   itens: Agenda2Item[],
@@ -255,6 +277,7 @@ export function existeItemParecido(
 
   return itens.some((item) => {
     if (item.id === ignorarId) return false
+    if (item.tarefa?.semData) return false
     return (
       normalizarNomeParaComparacao(item.nomeCliente) === nomeCandidato &&
       item.data === candidato.data
@@ -275,13 +298,17 @@ export function existeItemParecido(
  * Cópia de `estaAtrasado` (lib/agenda/itens.ts) tipada para Agenda2Item. A
  * decisão de dia continua em `bucketDoItem` (nenhuma comparação nova de
  * data). Mudança: concluído nunca é atrasado — fica riscado, sem vermelho
- * (D-29).
+ * (D-29). Item de tarefa sem data nunca é atrasado (Fase 34, D-01).
  */
 export function estaAtrasadoAgenda2(
   item: Agenda2Item,
   now: Date = new Date()
 ): boolean {
-  return !item.concluido && bucketDoItem(item.data, now) === "atrasado"
+  return (
+    !item.concluido &&
+    !item.tarefa?.semData &&
+    bucketDoItem(item.data, now) === "atrasado"
+  )
 }
 
 /**
