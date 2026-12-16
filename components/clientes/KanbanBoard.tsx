@@ -25,6 +25,7 @@ import { useMemo, useState, type HTMLAttributes, type ReactNode } from "react"
 import { moverCard } from "@/app/actions/funil"
 import { ClienteCard, type ClienteCardData } from "@/components/clientes/ClienteCard"
 import { ClienteDetailSheet } from "@/components/clientes/ClienteDetailSheet"
+import { SugerirTarefaDialog } from "@/components/clientes/SugerirTarefaDialog"
 import {
   ClienteToolbar,
   type SortOption,
@@ -46,6 +47,7 @@ import {
 import { collectExportIds } from "@/lib/clientes/export-ids"
 import { nomeExibicaoCliente } from "@/lib/clientes/nomeExibicao"
 import { ETAPAS, ETAPA_KEYS, type EtapaKey } from "@/lib/funil/etapas"
+import { deveSugerirTarefa } from "@/lib/funil/sugestaoTarefa"
 import { diasParado, staleReason, taskStatus } from "@/lib/funil/staleness"
 import type { UpdateClienteInput } from "@/lib/validations/cliente"
 import type {
@@ -303,6 +305,15 @@ export function KanbanBoard({
   )
   const [sheetOpen, setSheetOpen] = useState(false)
 
+  // Fase 34 (D-05): sugestão "Quer marcar uma tarefa com data?" depois de um
+  // movimento de cartão confirmado. Só guarda o que a janela precisa mostrar;
+  // `null` = janela fechada.
+  const [sugestao, setSugestao] = useState<{
+    clienteId: string
+    nomeCliente: string
+    etapaLabel: string
+  } | null>(null)
+
   // D-07/D-08/D-09/D-01: search/filter/sort/tab state lives here, applied
   // in-memory over the already-loaded `grouped` set (Pitfall 7) — none of
   // these ever trigger a new getClientesAgrupadosPorEtapa() call.
@@ -400,6 +411,30 @@ export function KanbanBoard({
   function showToast(type: "success" | "error", text: string) {
     setToast({ type, text })
     window.setTimeout(() => setToast(null), 4000)
+  }
+
+  /**
+   * Fase 34 (D-05, D-07, D-08): abre a sugestão de tarefa SÓ DEPOIS de um
+   * movimento já confirmado pelo servidor. Vale para vendedor e Supervisor
+   * (D-07, decisão do dono) — por isso a regra recebe apenas origem e destino,
+   * nunca o papel; a tarefa criada cai na Agenda do vendedor responsável e a
+   * permissão de criar é da RLS. Entrar em "1ª venda concluída" não sugere
+   * (D-08, decidido dentro da regra). Nunca mexe no quadro: o movimento
+   * otimista já foi confirmado, então fechar a janela não desfaz nada. O nome
+   * vem do cartão em memória (nenhuma leitura nova).
+   */
+  function abrirSugestaoSeCabivel(
+    moving: ClienteListItem,
+    origem: EtapaKey,
+    destino: EtapaKey,
+    etapaLabel: string
+  ) {
+    if (!deveSugerirTarefa({ origem, destino })) return
+    setSugestao({
+      clienteId: moving.id,
+      nomeCliente: nomeExibicaoCliente(moving.razao_social, moving.nome_fantasia),
+      etapaLabel,
+    })
   }
 
   /**
@@ -608,6 +643,7 @@ export function KanbanBoard({
 
       const etapaLabel = ETAPAS.find((e) => e.key === destino)?.label ?? destino
       showToast("success", `Card movido para "${etapaLabel}".`)
+      abrirSugestaoSeCabivel(moving, origem, destino, etapaLabel)
     } finally {
       setMovendoEtapaId(null)
     }
@@ -897,6 +933,19 @@ export function KanbanBoard({
         vendedorOptions={vendedorOptions}
         onSaved={handleClienteSaved}
         onDeleted={handleClienteDeleted}
+      />
+
+      <SugerirTarefaDialog
+        open={sugestao !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setSugestao(null)
+        }}
+        clienteId={sugestao?.clienteId ?? null}
+        nomeCliente={sugestao?.nomeCliente ?? ""}
+        etapaLabel={sugestao?.etapaLabel ?? ""}
+        onCriada={() =>
+          showToast("success", "Tarefa marcada. Ela aparece na Agenda.")
+        }
       />
     </div>
   )
