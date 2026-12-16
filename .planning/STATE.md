@@ -2,19 +2,19 @@
 gsd_state_version: 1.0
 milestone: v1.8
 milestone_name: Agenda 2
-current_phase: 33
+current_phase: 34
+current_phase_name: integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente
 status: executing
 stopped_at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
-last_updated: "2026-12-15T16:32:37.062Z"
-last_activity: 2026-10-06
-last_activity_desc: "Completed quick task 261006-fjt: nome do vendedor visível para o Supervisor na Semana e no Mês da Agenda"
+last_updated: "2026-12-16T20:59:45.401Z"
+last_activity: 2026-12-16
+last_activity_desc: Phase 34 execution started
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 19
-  completed_plans: 19
-  percent: 100
-current_phase_name: agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos
+  total_plans: 25
+  completed_plans: 20
+  percent: 75
 ---
 
 # Project State
@@ -24,14 +24,14 @@ current_phase_name: agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos
 See: .planning/PROJECT.md (updated 2026-09-28)
 
 **Core value:** O time de vendas precisa conseguir preencher e manter o funil atualizado com o mínimo de fricção possível — cadastro rápido, poucos campos obrigatórios, e visibilidade clara do que está parado ou atrasado.
-**Current focus:** Phase 33 — agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos
+**Current focus:** Phase 34 — integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente
 
 ## Current Position
 
-Phase: 33
-Plan: Not started
+Phase: 34 (integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-10-06 — Completed quick task 261006-fjt: nome do vendedor visível para o Supervisor na Semana e no Mês da Agenda
+Last activity: 2026-12-16 — Phase 34 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -141,6 +141,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 33 P02 | 3min | 2 tasks | 4 files |
 | Phase 33 P03 | 5min | 2 tasks | 7 files |
 | Phase 33 P04 | sessao em 3 partes | 3 tasks | 0 files |
+| Phase 34 P01 | 12min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -387,6 +388,7 @@ Recent decisions affecting current work:
 - [Phase 33]: Plano 33-03: AgendaList perde so a fiacao da secao de dia fixo; pecas dormentes intactas (reverter commit 0db2139 para voltar) — D-32 reversivel: volta atras simples sem apagar nenhuma peca
 - [Phase 33]: 0049 aplicada pelo dono no SQL Editor; testes ao vivo verdes sem correcao; nenhuma 0050 necessaria — Agenda atual so com prospeccao, provado contra o banco real (AGD-16)
 - [Phase 33]: Pendencias do dono: prazo de guarda das visitas escondidas (LGPD), texto de apoio do dia fixo no ClienteDetailSheet (~linha 1318), limpeza do conjunto dormente, decisao sobre contas semente — Itens adiados registrados no 33-04-SUMMARY
+- [Phase 34]: Phase 34-01: D-06 encerrado+perdido fora de todas as leituras da Agenda e do selo por uma constante privada; filtro de dono do selo e apresentacao (fronteira = RLS)
 
 ### Pending Todos
 
@@ -507,7 +509,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-10-04T21:06:06.607Z
+Last session: 2026-12-16T20:59:38.462Z
 Stopped at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
 Resume file: .planning/phases/33-agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos/33-CONTEXT.md
 
