@@ -912,8 +912,11 @@ describe("Agenda2List — tarefa sem data (Fase 34, D-01)", () => {
       "Não foi possível salvar. Tente novamente."
     )
 
+    // O calendário continua aberto (como na ficha): escolher o dia de novo.
     mockedDefinirData.mockRejectedValueOnce(new Error("rede"))
-    selecionarDataNoCalendario("Definir data", new Date())
+    const botaoDoDia = document.querySelector(seletorDoDia(new Date()))
+    expect(botaoDoDia).not.toBeNull()
+    fireEvent.click(botaoDoDia as Element)
 
     await vi.waitFor(() => expect(mockedDefinirData).toHaveBeenCalledTimes(2))
     expect(await screen.findByRole("alert")).toHaveTextContent(

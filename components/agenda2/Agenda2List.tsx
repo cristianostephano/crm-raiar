@@ -1,9 +1,10 @@
 "use client"
 
+import { format } from "date-fns"
 import { Plus } from "lucide-react"
 import { useEffect, useState } from "react"
 
-import { toggleTarefa } from "@/app/actions/tarefas"
+import { atualizarDataTarefa, toggleTarefa } from "@/app/actions/tarefas"
 import {
   apagarAgenda2Item,
   concluirAgenda2Item,
@@ -88,6 +89,13 @@ type FetchState =
  * falhar, as visitas manuais continuam na tela com o aviso "Tarefas do cliente
  * não carregaram." e "Tentar novamente" (P-08). O aviso de "visita parecida" do
  * formulário já enxerga as tarefas, porque recebe a lista carregada inteira.
+ *
+ * Fase 34 (D-01): tarefas abertas SEM data chegam em "Hoje" com a etiqueta "Sem
+ * data — defina uma". "Definir data" (Lista, visão Dia e diálogo do dia) chama
+ * `atualizarDataTarefa` — a MESMA ação da ficha — e recarrega, e o item vai para
+ * o dia escolhido. "Concluir" numa tarefa sem data a tira da Agenda na recarga
+ * (só as sem data ABERTAS são lidas); desfazer essa conclusão fica só na ficha
+ * (D-09, decisão do dono).
  *
  * Quick 261006-ncy: todo "Concluir" de VISITA MANUAL (cartão da Lista, visão Dia
  * e diálogo do dia do calendário) abre a janela pequena `Agenda2ConcluirDialog` ("Concluir
@@ -264,6 +272,30 @@ export function Agenda2List({
     }
   }
 
+  // Definir a data de uma tarefa sem data = a MESMA ação do "Definir data" da
+  // ficha (`atualizarDataTarefa`); a autorização é a RLS. A recarga leva o item
+  // para o dia escolhido (Fase 34, D-01). Mensagem de erro sempre fixa.
+  async function handleDefinirData(item: Agenda2Item, data: Date) {
+    if (!ehTarefaDoCliente(item)) return
+    setSalvandoId(item.id)
+    setErroAcao(null)
+    try {
+      const result = await atualizarDataTarefa(
+        item.tarefa.tarefaId,
+        format(data, "yyyy-MM-dd")
+      )
+      if (result.error) {
+        setErroAcao(MSG_SALVAR_FALHOU)
+        return
+      }
+      handleRecarregar()
+    } catch {
+      setErroAcao(MSG_SALVAR_FALHOU)
+    } finally {
+      setSalvandoId(null)
+    }
+  }
+
   // Contrato de `Agenda2ConcluirDialog.onConfirmar`: Promise<boolean> (true =
   // concluiu; false = falhou) — a janela mostra o erro genérico sozinha
   // quando devolvemos false, não precisamos setar `erroAcao` aqui.
@@ -399,6 +431,7 @@ export function Agenda2List({
         onConcluir={handleAbrirConcluir}
         onDesmarcar={handleDesmarcar}
         onAbrirFicha={handleAbrirFicha}
+        onDefinirData={handleDefinirData}
       />
 
       {visao !== "lista" ? null : state.status === "carregando" ? (
@@ -474,6 +507,7 @@ export function Agenda2List({
                       onConcluir={() => handleAbrirConcluir(item)}
                       onDesmarcar={() => handleDesmarcar(item)}
                       onAbrirFicha={() => handleAbrirFicha(item)}
+                      onDefinirData={(data) => handleDefinirData(item, data)}
                     />
                   ))}
                 </div>
