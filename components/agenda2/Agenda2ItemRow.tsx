@@ -2,6 +2,7 @@
 
 import { format, parseISO } from "date-fns"
 import {
+  CalendarPlus,
   CheckCircle2,
   ClipboardList,
   FileText,
@@ -12,8 +13,14 @@ import {
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import {
   Tooltip,
   TooltipContent,
@@ -21,6 +28,7 @@ import {
 } from "@/components/ui/tooltip"
 import {
   ehTarefaDoCliente,
+  ROTULO_SEM_DATA,
   ROTULO_TAREFA_DO_CLIENTE,
   type Agenda2Item,
 } from "@/lib/agenda2/itens"
@@ -62,6 +70,12 @@ import { cn } from "@/lib/utils"
  * Supervisor) e, só com `podeAlterar`, Concluir/Desmarcar à direita. Editar e
  * Apagar NUNCA aparecem para tarefa (editar data, apagar e criar tarefa é na
  * ficha). Item manual: renderização exatamente como antes.
+ *
+ * Fase 34 (D-01): tarefa sem data mostra a etiqueta "Sem data — defina uma" no
+ * lugar da data, nunca o acento de atraso (triângulo/borda vermelha) e — só com
+ * `podeAlterar` — o botão "Definir data" (mesmo par Popover+Calendar da ficha).
+ * O componente continua sem ler dados nem chamar Server Action: quem grava a
+ * data é quem renderiza, via `onDefinirData`.
  */
 export function Agenda2ItemRow({
   item,
@@ -74,6 +88,7 @@ export function Agenda2ItemRow({
   onConcluir,
   onDesmarcar,
   onAbrirFicha,
+  onDefinirData,
 }: {
   item: Agenda2Item
   atrasado: boolean
@@ -86,12 +101,19 @@ export function Agenda2ItemRow({
   onDesmarcar: () => void
   /** Só tem efeito em item de tarefa do cliente (abre a ficha do cliente). */
   onAbrirFicha?: () => void
+  /**
+   * Só tem efeito em tarefa do cliente SEM data (Fase 34, D-01): recebe o dia
+   * escolhido no calendário; quem chama é que grava a data.
+   */
+  onDefinirData?: (data: Date) => void
 }) {
   const ehTarefa = ehTarefaDoCliente(item)
+  const semData = item.tarefa?.semData === true
 
   // Mesmo guarda de AgendaItemRow: um item concluído nunca mostra atraso,
-  // aconteça o que acontecer do lado de fora (D-02/D-04).
-  const mostraAtraso = atrasado && !item.concluido
+  // aconteça o que acontecer do lado de fora (D-02/D-04). Tarefa sem data
+  // também nunca é atraso (Fase 34, D-01).
+  const mostraAtraso = atrasado && !item.concluido && !semData
 
   // A data do banco JAMAIS pode ser convertida com o construtor de data cru
   // do JavaScript a partir da string: `YYYY-MM-DD` é interpretado em fuso
@@ -147,7 +169,17 @@ export function Agenda2ItemRow({
           <p className="text-sm text-muted-foreground">{item.bairro}</p>
         )}
         <div className="flex items-center gap-2">
-          <p className="text-sm text-muted-foreground">{dataFormatada}</p>
+          {semData ? (
+            <Badge
+              variant="outline"
+              data-slot="agenda2-sem-data"
+              className="shrink-0 border-amber-500 text-amber-700"
+            >
+              {ROTULO_SEM_DATA}
+            </Badge>
+          ) : (
+            <p className="text-sm text-muted-foreground">{dataFormatada}</p>
+          )}
           {mostraAtraso ? (
             <Tooltip>
               <TooltipTrigger
@@ -201,6 +233,32 @@ export function Agenda2ItemRow({
                   <FileText />
                   Abrir ficha
                 </Button>
+              ) : null}
+              {semData && podeAlterar && onDefinirData ? (
+                <Popover>
+                  <PopoverTrigger
+                    type="button"
+                    data-slot="agenda2-definir-data"
+                    disabled={salvando}
+                    className={buttonVariants({
+                      variant: "outline",
+                      size: "sm",
+                    })}
+                  >
+                    <CalendarPlus />
+                    Definir data
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    {/* Qualquer dia pode ser escolhido, igual ao da ficha. */}
+                    <Calendar
+                      mode="single"
+                      selected={undefined}
+                      onSelect={(data) => {
+                        if (data) onDefinirData(data)
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
               ) : null}
             </div>
             {podeAlterar ? (
