@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react"
+import { format } from "date-fns"
 import type { ComponentProps } from "react"
 import { describe, expect, it, vi } from "vitest"
 
@@ -370,5 +371,113 @@ describe("Agenda2ItemRow — tarefa do cliente (quick 261103-j1v)", () => {
     expect(screen.queryByRole("button", { name: "Abrir ficha" })).not.toBeInTheDocument()
     expect(container.querySelector('[data-slot="agenda2-tag-tarefa"]')).toBeNull()
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument()
+  })
+})
+
+/**
+ * Fase 34 (D-01) — tarefa aberta SEM data: etiqueta "Sem data — defina uma" no
+ * lugar da data, nunca atraso, e "Definir data" só para quem pode alterar.
+ */
+describe("Agenda2ItemRow — tarefa sem data (Fase 34, D-01)", () => {
+  function itemSemData(partial: Partial<Agenda2Item> = {}): Agenda2Item {
+    return buildItem({
+      id: "tarefa-s-1",
+      nomeCliente: "Padaria Sol",
+      bairro: "",
+      data: "2026-09-28",
+      tarefa: {
+        tarefaId: "s-1",
+        clienteId: "c-1",
+        tipoNome: "Visitar",
+        semData: true,
+      },
+      ...partial,
+    })
+  }
+
+  function seletorDoDia(data: Date): string {
+    return `[data-day="${data.toLocaleDateString()}"]`
+  }
+
+  it("etiqueta: mostra 'Sem data — defina uma' no lugar da data e nunca o atraso", () => {
+    const { container } = renderRow({
+      item: itemSemData(),
+      atrasado: true,
+    })
+
+    const etiqueta = container.querySelector('[data-slot="agenda2-sem-data"]')
+    expect(etiqueta).not.toBeNull()
+    expect(etiqueta).toHaveTextContent("Sem data — defina uma")
+    expect(screen.queryByText("28/09")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Atrasado desde/)).not.toBeInTheDocument()
+    const card = container.querySelector('[data-slot="card"]')
+    expect(card).not.toHaveClass("border-l-red-500")
+  })
+
+  it("botao: 'Definir data' + dia de hoje chama onDefinirData uma vez com a data de hoje", () => {
+    const onDefinirData = vi.fn()
+    const { container } = renderRow({ item: itemSemData(), onDefinirData })
+
+    const gatilho = container.querySelector('[data-slot="agenda2-definir-data"]')
+    expect(gatilho).not.toBeNull()
+    expect(gatilho).toHaveTextContent("Definir data")
+
+    fireEvent.click(gatilho as Element)
+    const hoje = new Date()
+    const botaoDoDia = document.querySelector(seletorDoDia(hoje))
+    expect(botaoDoDia).not.toBeNull()
+    fireEvent.click(botaoDoDia as Element)
+
+    expect(onDefinirData).toHaveBeenCalledTimes(1)
+    const [dataEscolhida] = onDefinirData.mock.calls[0] as [Date]
+    expect(format(dataEscolhida, "yyyy-MM-dd")).toBe(format(hoje, "yyyy-MM-dd"))
+  })
+
+  it("supervisor: podeAlterar=false mostra a etiqueta e 'Abrir ficha', mas nunca 'Definir data'", () => {
+    const { container } = renderRow({
+      item: itemSemData(),
+      podeAlterar: false,
+      onDefinirData: vi.fn(),
+      onAbrirFicha: vi.fn(),
+    })
+
+    expect(
+      container.querySelector('[data-slot="agenda2-sem-data"]')
+    ).not.toBeNull()
+    expect(
+      container.querySelector('[data-slot="agenda2-definir-data"]')
+    ).toBeNull()
+    expect(screen.queryByText("Definir data")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Abrir ficha" })).toBeInTheDocument()
+  })
+
+  it("salvando: o gatilho 'Definir data' fica desabilitado", () => {
+    const { container } = renderRow({
+      item: itemSemData(),
+      salvando: true,
+      onDefinirData: vi.fn(),
+    })
+
+    const gatilho = container.querySelector('[data-slot="agenda2-definir-data"]')
+    expect(gatilho).not.toBeNull()
+    expect(gatilho).toBeDisabled()
+  })
+
+  it("com-data: tarefa sem semData mostra a data, nenhuma etiqueta e nenhum 'Definir data'", () => {
+    const { container } = renderRow({
+      item: itemSemData({
+        tarefa: { tarefaId: "s-1", clienteId: "c-1", tipoNome: "Visitar" },
+      }),
+      onDefinirData: vi.fn(),
+    })
+
+    expect(screen.getByText("28/09")).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-sem-data"]')
+    ).toBeNull()
+    expect(screen.queryByText(/Sem data/)).not.toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="agenda2-definir-data"]')
+    ).toBeNull()
   })
 })
