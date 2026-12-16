@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache"
 
 import { createClient } from "@/lib/supabase/server"
 import {
+  adicionarTarefaSchema,
+  atualizarDataTarefaSchema,
+} from "@/lib/validations/tarefa"
+import {
   getTarefas,
   getTiposTarefaAtivos,
   type LookupOption,
@@ -22,20 +26,34 @@ export type TarefaResult =
  * — a Vendedor attempting this on a non-owned clienteId gets 0 rows
  * inserted and this returns a generic error, never a distinguishing
  * "forbidden" code (same non-revealing posture as the rest of this phase).
+ *
+ * Fase 34 (D-05): o formato dos ids (uuid) e da data (AAAA-MM-DD) é conferido
+ * ANTES de ir ao banco; entrada malformada devolve o código fixo "generic",
+ * sem repetir o que foi enviado. Data vazia/null/ausente continua
+ * significando "sem data". A autorização segue só na RLS.
  */
 export async function adicionarTarefa(
   clienteId: string,
   tipoTarefaId: string,
   dataConclusao?: string | null
 ): Promise<TarefaResult> {
+  const parsed = adicionarTarefaSchema.safeParse({
+    clienteId,
+    tipoTarefaId,
+    dataConclusao: dataConclusao || null,
+  })
+  if (!parsed.success) {
+    return { error: { code: "generic" } }
+  }
+
   const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("tarefas")
     .insert({
-      cliente_id: clienteId,
-      tipo_tarefa_id: tipoTarefaId,
-      data_conclusao: dataConclusao || null,
+      cliente_id: parsed.data.clienteId,
+      tipo_tarefa_id: parsed.data.tipoTarefaId,
+      data_conclusao: parsed.data.dataConclusao,
     })
     .select("id")
     .single()
@@ -89,17 +107,31 @@ export async function toggleTarefa(
  * Calendar-in-Popover date picker — the UI-SPEC calls for every row's due
  * date to be editable in place, not only settable at creation time). Same
  * RLS-gated posture as toggleTarefa/removerTarefa above.
+ *
+ * Fase 34 (D-01): chamada também pelo botão "Definir data" da Agenda. O
+ * formato do id (uuid) e da data (AAAA-MM-DD ou null = voltar a "sem data") é
+ * conferido ANTES de ir ao banco; entrada malformada devolve o código fixo
+ * "generic", sem repetir o que foi enviado. Id de tarefa alheia passa pela
+ * validação e a RLS devolve 0 linhas ("nao_encontrada").
  */
 export async function atualizarDataTarefa(
   tarefaId: string,
   dataConclusao: string | null
 ): Promise<TarefaResult> {
+  const parsed = atualizarDataTarefaSchema.safeParse({
+    tarefaId,
+    dataConclusao,
+  })
+  if (!parsed.success) {
+    return { error: { code: "generic" } }
+  }
+
   const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("tarefas")
-    .update({ data_conclusao: dataConclusao })
-    .eq("id", tarefaId)
+    .update({ data_conclusao: parsed.data.dataConclusao })
+    .eq("id", parsed.data.tarefaId)
     .select("id")
     .maybeSingle()
 
