@@ -257,3 +257,151 @@ describe("esquema usado pelas leituras das tarefas (prova estática, só migrati
     )
   })
 })
+
+/**
+ * Fase 34 — prova ESTÁTICA de isolamento das tarefas sem data. Cobre só o
+ * lado estático do isolamento (vendedor A não lê/edita tarefa do vendedor B;
+ * Supervisor lê o time): as regras de acesso de `tarefas` e a regra de leitura
+ * de `clientes` continuam as da migration 0002 e nenhuma migration posterior
+ * derruba, troca ou soma outra regra nelas. A prova AO VIVO só existe com
+ * aprovação explícita do dono (decisão no checkpoint do 34-06), porque o
+ * projeto de testes é o MESMO banco real. Só lê arquivos .sql — nenhum
+ * cliente Supabase, nenhuma variável de ambiente, nenhuma rede.
+ */
+describe("isolamento das tarefas sem data (Fase 34, prova estática)", () => {
+  const ARQUIVO_BASE = "0002_clientes_and_funil.sql"
+  const REGRAS_TAREFAS = [
+    "acesso a tarefas gated pelo cliente pai (select)",
+    "acesso a tarefas gated pelo cliente pai (insert)",
+    "acesso a tarefas gated pelo cliente pai (update)",
+    "acesso a tarefas gated pelo cliente pai (delete)",
+  ]
+  const REGRA_LEITURA_CLIENTES = "vendedor ve os proprios clientes, supervisor ve todos"
+  const DONO_OU_SUPERVISOR = "c.responsavel = (select auth.uid()) or is_supervisor()"
+
+  /** Mesmo tratamento de `lerMigrations()`, mas por arquivo (ordenado por nome). */
+  function lerMigrationsPorArquivo(): { nome: string; sql: string }[] {
+    return fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((nome) => nome.endsWith(".sql"))
+      .sort()
+      .map((nome) => ({
+        nome,
+        sql: fs
+          .readFileSync(path.join(MIGRATIONS_DIR, nome), "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/--[^\n]*/g, "")
+          .toLowerCase(),
+      }))
+  }
+
+  /** Toda `create policy` (arquivo + nome) cujo alvo bate com `alvo`. */
+  function regrasCriadas(alvo: RegExp): { arquivo: string; nome: string }[] {
+    const achadas: { arquivo: string; nome: string }[] = []
+    for (const { nome: arquivo, sql } of lerMigrationsPorArquivo()) {
+      const rx = new RegExp(
+        `create\\s+policy\\s+(?:"([^"]+)"|(\\w+))\\s+on\\s+(?:public\\.)?${alvo.source}`,
+        "g"
+      )
+      for (const m of sql.matchAll(rx)) {
+        achadas.push({ arquivo, nome: m[1] ?? m[2] })
+      }
+    }
+    return achadas
+  }
+
+  function posteriores(): { nome: string; sql: string }[] {
+    return lerMigrationsPorArquivo().filter(({ nome }) => nome.slice(0, 4) > "0002")
+  }
+
+  function blocoDaRegra(sql: string, nomeRegra: string): string {
+    const inicio = sql.indexOf(`create policy "${nomeRegra}"`)
+    expect(inicio, `regra "${nomeRegra}" ausente`).toBeGreaterThanOrEqual(0)
+    return sql.slice(inicio, sql.indexOf(";", inicio))
+  }
+
+  const base = () => lerMigrationsPorArquivo().find(({ nome }) => nome === ARQUIVO_BASE)
+
+  it("a 0002 cria as quatro regras de tarefas gated pelo cliente pai (dono ou Supervisor)", () => {
+    const sql = base()?.sql ?? ""
+    expect(sql).not.toBe("")
+    for (const regra of REGRAS_TAREFAS) {
+      const bloco = blocoDaRegra(sql, regra)
+      expect(bloco, regra).toMatch(/on\s+tarefas\b/)
+      expect(bloco, regra).toContain(DONO_OU_SUPERVISOR)
+    }
+  })
+
+  it("toda regra com alvo tarefas, em qualquer migration, está na 0002 com um dos quatro nomes", () => {
+    const achadas = regrasCriadas(/tarefas\b/)
+
+    // conjunto não vazio: o predicado não passa "de graça" se a busca não casar nada
+    expect(achadas.map((r) => r.nome).sort()).toEqual(expect.arrayContaining([...REGRAS_TAREFAS]))
+    for (const regra of achadas) {
+      expect(regra.arquivo, regra.nome).toBe(ARQUIVO_BASE)
+      expect(REGRAS_TAREFAS, regra.arquivo).toContain(regra.nome)
+    }
+  })
+
+  it("nenhuma migration posterior à 0002 derruba/troca regra de tarefas nem desliga a RLS de tarefas/clientes", () => {
+    for (const { nome, sql } of posteriores()) {
+      expect(sql, `${nome}: drop policy em tarefas`).not.toMatch(
+        /drop\s+policy\s+(?:if\s+exists\s+)?(?:"[^"]+"|\w+)\s+on\s+(?:public\.)?tarefas\b/
+      )
+      expect(sql, `${nome}: alter policy em tarefas`).not.toMatch(
+        /alter\s+policy\s+(?:"[^"]+"|\w+)\s+on\s+(?:public\.)?tarefas\b/
+      )
+      expect(sql, `${nome}: disable RLS`).not.toMatch(
+        /alter\s+table\s+(?:only\s+)?(?:public\.)?(?:tarefas|clientes)\s+disable\s+row\s+level\s+security/
+      )
+    }
+  })
+
+  it("a regra de leitura de clientes é a da 0002 e nenhuma migration a derruba, troca ou soma outra", () => {
+    const sqlBase = base()?.sql ?? ""
+    expect(sqlBase).toContain(`create policy "${REGRA_LEITURA_CLIENTES}"`)
+
+    const leituras = regrasCriadas(/clientes\s+for\s+select\b/)
+    // conjunto não vazio: a regra conhecida precisa ser encontrada pela busca
+    expect(leituras.length).toBeGreaterThan(0)
+    for (const regra of leituras) {
+      expect(regra.arquivo, regra.nome).toBe(ARQUIVO_BASE)
+      expect(regra.nome).toBe(REGRA_LEITURA_CLIENTES)
+    }
+
+    for (const { nome, sql } of posteriores()) {
+      expect(sql, `${nome}: drop da regra de leitura`).not.toMatch(
+        new RegExp(`drop\\s+policy\\s+(?:if\\s+exists\\s+)?"${REGRA_LEITURA_CLIENTES}"`)
+      )
+      expect(sql, `${nome}: alter da regra de leitura`).not.toMatch(
+        new RegExp(`alter\\s+policy\\s+"${REGRA_LEITURA_CLIENTES}"`)
+      )
+    }
+  })
+
+  it("tarefas.data_conclusao é 'date' sem 'not null' e nenhuma migration a torna obrigatória (D-01)", () => {
+    const sql = base()?.sql ?? ""
+    const inicio = sql.search(/create\s+table\s+(?:public\.)?tarefas\s*\(/)
+    expect(inicio).toBeGreaterThanOrEqual(0)
+    const tabela = sql.slice(inicio, sql.indexOf(";", inicio))
+    const coluna = tabela.match(/\bdata_conclusao\s+date\b([^,\n]*)/)
+    expect(coluna, "coluna data_conclusao do tipo date").not.toBeNull()
+    expect(coluna?.[1] ?? "").not.toContain("not null")
+
+    for (const { nome, sql: conteudo } of lerMigrationsPorArquivo()) {
+      expect(conteudo, nome).not.toMatch(/alter\s+column\s+data_conclusao\s+set\s+not\s+null/)
+    }
+  })
+
+  it("o enum status_acompanhamento_enum da 0002 tem 'perdido' e nenhuma migration renomeia seus valores (D-06)", () => {
+    const sql = base()?.sql ?? ""
+    const inicio = sql.search(/create\s+type\s+status_acompanhamento_enum\s+as\s+enum\s*\(/)
+    expect(inicio).toBeGreaterThanOrEqual(0)
+    const enumeracao = sql.slice(inicio, sql.indexOf(";", inicio))
+    expect(enumeracao).toContain("'perdido'")
+
+    for (const { nome, sql: conteudo } of lerMigrationsPorArquivo()) {
+      expect(conteudo, nome).not.toMatch(/alter\s+type\s+status_acompanhamento_enum\s+rename\s+value/)
+    }
+  })
+})
