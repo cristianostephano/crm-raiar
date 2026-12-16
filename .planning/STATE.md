@@ -6,14 +6,14 @@ current_phase: 34
 current_phase_name: integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente
 status: executing
 stopped_at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
-last_updated: "2026-12-16T20:59:45.401Z"
+last_updated: "2026-12-16T21:04:08.417Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 34 execution started
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 25
-  completed_plans: 20
+  completed_plans: 21
   percent: 75
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-09-28)
 ## Current Position
 
 Phase: 34 (integrar-o-funil-com-a-agenda-do-vendedor-visitas-de-cliente) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 34 execution started
 
@@ -142,6 +142,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 33 P03 | 5min | 2 tasks | 7 files |
 | Phase 33 P04 | sessao em 3 partes | 3 tasks | 0 files |
 | Phase 34 P01 | 12min | 3 tasks | 5 files |
+| Phase 34 P02 | 6min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -389,6 +390,7 @@ Recent decisions affecting current work:
 - [Phase 33]: 0049 aplicada pelo dono no SQL Editor; testes ao vivo verdes sem correcao; nenhuma 0050 necessaria — Agenda atual so com prospeccao, provado contra o banco real (AGD-16)
 - [Phase 33]: Pendencias do dono: prazo de guarda das visitas escondidas (LGPD), texto de apoio do dia fixo no ClienteDetailSheet (~linha 1318), limpeza do conjunto dormente, decisao sobre contas semente — Itens adiados registrados no 33-04-SUMMARY
 - [Phase 34]: Phase 34-01: D-06 encerrado+perdido fora de todas as leituras da Agenda e do selo por uma constante privada; filtro de dono do selo e apresentacao (fronteira = RLS)
+- [Phase 34-02]: Zod so confere formato (uuid e AAAA-MM-DD); autorizacao das acoes de tarefa continua so na RLS; recusa devolve generic fixo sem eco
 
 ### Pending Todos
 
@@ -509,7 +511,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-12-16T20:59:38.462Z
+Last session: 2026-12-16T21:04:02.267Z
 Stopped at: Completed 33-04-PLAN.md (aguardando conferencia do Preview staging antes de master)
 Resume file: .planning/phases/33-agenda-atual-sem-visitas-autom-ticas-de-clientes-ativos/33-CONTEXT.md
 

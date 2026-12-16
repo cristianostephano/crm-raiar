@@ -273,14 +273,14 @@ Phases execute in numeric order: 31 → 32 → 33
 **Goal:** Tarefas abertas de clientes em andamento e ganhos (exceto perdidos e encerrados) aparecem na Agenda do vendedor, com ou sem data (as sem data como item de hoje pedindo uma data); o selo do menu conta as mesmas; ao mover um cartão de etapa o sistema sugere, sem obrigar, marcar uma tarefa com data — exceto ao entrar em '1ª venda concluída' (decisão do dono D-08). Sem migration, sem mexer em mover_card_funil; visitas automáticas de clientes ganhos continuam fora (D-03).
 **Requirements**: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-BADGE
 **Depends on:** Phase 33
-**Plans:** 1/6 plans executed
+**Plans:** 2/6 plans executed
 
 Plans:
 
 **Wave 1**
 
 - [x] 34-01-PLAN.md — Agenda lê as tarefas abertas sem data (item de hoje "Sem data — defina uma", nunca atrasado), o selo do menu passa a contá-las e clientes perdidos saem de todas as leituras e do selo (D-01, D-02, D-06, D-BADGE)
-- [ ] 34-02-PLAN.md — Validação zod de adicionarTarefa/atualizarDataTarefa antes do banco, sem mudar o retorno (D-01, D-05)
+- [x] 34-02-PLAN.md — Validação zod de adicionarTarefa/atualizarDataTarefa antes do banco, sem mudar o retorno (D-01, D-05)
 - [ ] 34-03-PLAN.md — Regra pura de quando sugerir + janela "Quer marcar uma tarefa com data?" (D-05, D-04; decisões do dono D-07 Supervisor também recebe, D-08 nada na "1ª venda concluída")
 
 **Wave 2** *(blocked on Wave 1 completion)*
