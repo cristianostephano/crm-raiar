@@ -13,6 +13,8 @@
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { format } from "date-fns"
+import { readFileSync } from "node:fs"
+import path from "node:path"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/app/actions/funil", () => ({
@@ -264,5 +266,71 @@ describe("Kanban — sugestão de tarefa depois das setas (D-05, D-07, D-08)", (
       await screen.findByText("Tarefa marcada. Ela aparece na Agenda.")
     ).toBeInTheDocument()
     expect(mockedMover).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
+ * Guarda estática dos DOIS pontos de movimento. O arrastar do dnd-kit não é
+ * simulável de forma determinística no jsdom (o próprio
+ * kanban-card-filtrado.test.tsx evita). Por isso o caminho de arrastar é
+ * provado pela regra pura (tests/clientes/sugestao-tarefa-regra.test.ts, que
+ * cobre origem === destino e etapa final) MAIS esta guarda de texto, e o
+ * caminho das setas pela integração real acima.
+ */
+describe("guarda estática dos pontos de movimento (Fase 34, D-05)", () => {
+  const fonte = readFileSync(
+    path.join(process.cwd(), "components/clientes/KanbanBoard.tsx"),
+    "utf8"
+  )
+
+  function trecho(inicio: string, fim: string): string {
+    const i = fonte.indexOf(inicio)
+    expect(i).toBeGreaterThanOrEqual(0)
+    const f = fonte.indexOf(fim, i + inicio.length)
+    expect(f).toBeGreaterThan(i)
+    return fonte.slice(i, f)
+  }
+
+  it("guarda-dois-pontos: 2 chamadas de moverCard e 3 ocorrências de abrirSugestaoSeCabivel (definição + 2 chamadas)", () => {
+    expect(fonte.match(/await moverCard\(/g) ?? []).toHaveLength(2)
+    expect(fonte.match(/abrirSugestaoSeCabivel\(/g) ?? []).toHaveLength(3)
+  })
+
+  it("guarda-drag: no arrastar a chamada vem depois do erro e do toast de sucesso e recebe sourceEtapa, targetEtapa", () => {
+    const drag = trecho(
+      "async function handleDragEnd",
+      "async function handleMoverEtapaAdjacente"
+    )
+    const chamada = drag.indexOf("abrirSugestaoSeCabivel(")
+    expect(chamada).toBeGreaterThan(-1)
+    expect(chamada).toBeGreaterThan(drag.indexOf("if (result.error)"))
+    expect(chamada).toBeGreaterThan(drag.indexOf('showToast("success"'))
+    expect(drag).toMatch(
+      /abrirSugestaoSeCabivel\(\s*moving,\s*sourceEtapa,\s*targetEtapa/
+    )
+  })
+
+  it("guarda-setas: nas setas a chamada vem depois do erro e recebe origem, destino", () => {
+    const setas = trecho(
+      "async function handleMoverEtapaAdjacente",
+      "function handleOpenCliente"
+    )
+    const chamada = setas.indexOf("abrirSugestaoSeCabivel(")
+    expect(chamada).toBeGreaterThan(-1)
+    expect(chamada).toBeGreaterThan(setas.indexOf("if (result.error)"))
+    expect(setas).toMatch(
+      /abrirSugestaoSeCabivel\(\s*moving,\s*origem,\s*destino/
+    )
+  })
+
+  it("guarda-sem-desfazer: abrirSugestaoSeCabivel nunca chama setGrouped nem moverCard", () => {
+    const marcador = "function abrirSugestaoSeCabivel"
+    const inicio = fonte.indexOf(marcador)
+    expect(inicio).toBeGreaterThanOrEqual(0)
+    const proxima = fonte.indexOf("function ", inicio + marcador.length)
+    expect(proxima).toBeGreaterThan(inicio)
+    const corpo = fonte.slice(inicio, proxima)
+    expect(corpo).not.toContain("setGrouped")
+    expect(corpo).not.toContain("moverCard")
   })
 })
