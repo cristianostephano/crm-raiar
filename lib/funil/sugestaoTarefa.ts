@@ -15,7 +15,7 @@
 import { ETAPA_FINAL, type EtapaKey } from "@/lib/funil/etapas"
 
 /**
- * D-08 (decisão do dono em 2026-12-15): ao entrar em "1ª venda concluída" a
+ * D-08 (decisão do dono em 2026-12-15): ao entrar em "Aguardando primeiro Pedido" a
  * sugestão NÃO aparece — ali começa o fluxo de ganho, e as visitas de clientes
  * ganhos ficam fora da Agenda (D-03).
  */

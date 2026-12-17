@@ -109,7 +109,7 @@ describe("buildClientesWorkbook", () => {
       baseRow({ etapa: "primeira_venda", statusAcompanhamento: "ganho" }),
     ])
     const [row] = readBack(buffer)
-    expect(row["Etapa"]).toBe("1ª venda concluída")
+    expect(row["Etapa"]).toBe("Aguardando primeiro Pedido")
     expect(row["Status"]).toBe("Ganho")
   })
 

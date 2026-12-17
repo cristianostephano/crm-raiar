@@ -299,7 +299,7 @@ export async function getClientesAgrupadosPorEtapa(): Promise<ClientesAgrupadosP
   // 1000 linhas pela primeira vez (2181 hoje), e o PostgREST devolve no
   // máximo 1000 linhas por requisição sem `.range()` explícito — um select
   // direto aqui truncava o Kanban (mostrou "571" em vez de 1752 na etapa
-  // "1ª venda concluída"). `.order("id", ...)` entra como desempate de
+  // "Aguardando primeiro Pedido"). `.order("id", ...)` entra como desempate de
   // `posicao` (não garantidamente única entre etapas diferentes), garantindo
   // ordem estável entre as chamadas de `.range()` separadas.
   const rows = await buscarPaginado<ClienteRow>(async (inicio, fim) => {

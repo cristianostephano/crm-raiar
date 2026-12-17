@@ -76,7 +76,7 @@ export async function moverCard(
       error: {
         code: "ganho_travado",
         message:
-          'Este cliente já teve a "1ª venda concluída" — não é possível movê-lo para outra etapa.',
+          'Este cliente já foi marcado como ganho — não é possível movê-lo para outra etapa.',
       },
     }
   }
@@ -194,7 +194,7 @@ export async function marcarStatus(
       error: {
         code: "ganho_travado",
         message:
-          'Só é possível marcar como ganho na etapa "1ª venda concluída".',
+          'Só é possível marcar como ganho na etapa "Aguardando primeiro Pedido".',
       },
     }
   }

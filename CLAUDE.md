@@ -108,11 +108,11 @@ Cada cliente tem um card no funil. Colunas do kanban (estágio atual):
 4. Aguardando feedback da reunião
 5. Aguardando aprovação final do cliente/comitê
 6. Em cadastro de produto
-7. 1ª venda concluída
+7. Aguardando primeiro Pedido
 
 Cada card carrega:
 - Referência ao cliente
-- `status_acompanhamento`: em andamento, perdido, ou ganho (ganho só é possível quando o card chega em "1ª venda concluída")
+- `status_acompanhamento`: em andamento, perdido, ou ganho (ganho só é possível quando o card chega em "Aguardando primeiro Pedido")
 - `observacao` (texto livre)
 - `tarefas` — **enum editável por permissão** (ex: Visitar, Mandar mensagem), cada tarefa com sua própria `data_conclusao`
 

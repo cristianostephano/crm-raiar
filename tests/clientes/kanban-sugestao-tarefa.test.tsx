@@ -5,8 +5,8 @@
  *
  * Aqui o caminho das SETAS (Avançar/Voltar) é exercitado de ponta a ponta no
  * jsdom. A janela só aparece depois de um movimento confirmado, vale para
- * vendedor e Supervisor (D-07) e nunca aparece ao entrar em "1ª venda
- * concluída" (D-08). Nada é criado sem o clique em "Marcar tarefa".
+ * vendedor e Supervisor (D-07) e nunca aparece ao entrar em "Aguardando primeiro Pedido"
+ * (D-08). Nada é criado sem o clique em "Marcar tarefa".
  *
  * Dados de teste: só nomes/ids inventados (LGPD) — nenhum cliente, vendedor ou
  * contato real aparece neste arquivo.
@@ -203,7 +203,7 @@ describe("Kanban — sugestão de tarefa depois das setas (D-05, D-07, D-08)", (
   })
 
   it.each(["vendedor", "supervisor"] as const)(
-    "final-nao-abre (D-08): entrar em '1ª venda concluída' não abre a janela (%s)",
+    "final-nao-abre (D-08): entrar em 'Aguardando primeiro Pedido' não abre a janela (%s)",
     async (callerRole) => {
       renderBoard({ callerRole, etapa: "em_cadastro_produto" })
 

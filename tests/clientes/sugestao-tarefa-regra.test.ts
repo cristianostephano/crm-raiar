@@ -31,13 +31,13 @@ describe("deveSugerirTarefa (D-05, D-07, D-08)", () => {
     ).toBe(true)
   })
 
-  it("sai-da-final: sair de '1ª venda concluída' sugere", () => {
+  it("sai-da-final: sair de 'Aguardando primeiro Pedido' sugere", () => {
     expect(
       deveSugerirTarefa({ origem: "primeira_venda", destino: "em_cadastro_produto" }),
     ).toBe(true)
   })
 
-  it("entra-na-final (D-08): entrar em '1ª venda concluída' não sugere; a constante é a única chave dessa exceção", () => {
+  it("entra-na-final (D-08): entrar em 'Aguardando primeiro Pedido' não sugere; a constante é a única chave dessa exceção", () => {
     const movimento = { origem: "em_cadastro_produto", destino: "primeira_venda" } as const
     expect(deveSugerirTarefa(movimento)).toBe(false)
     expect(deveSugerirTarefa(movimento, { naEtapaFinal: false })).toBe(false)

@@ -119,7 +119,7 @@ const DELETE_GENERIC_ERROR = "Não foi possível apagar o cliente. Tente novamen
 // outra pessoa já tinha apagado o cliente).
 const DELETE_FORBIDDEN_ERROR =
   "Você não tem permissão para apagar este cliente, ou ele já foi apagado."
-const GANHO_TOOLTIP = 'Disponível somente na etapa "1ª venda concluída".'
+const GANHO_TOOLTIP = 'Disponível somente na etapa "Aguardando primeiro Pedido".'
 // Fase 29 (D-04): mesmo formato de GANHO_TOOLTIP, para a 4ª opção do Select
 // de Status — "Encerrado" só é alcançável a partir de "Ganho".
 const ENCERRADO_TOOLTIP =

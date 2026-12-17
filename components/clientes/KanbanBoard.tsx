@@ -426,7 +426,7 @@ export function KanbanBoard({
    * movimento já confirmado pelo servidor. Vale para vendedor e Supervisor
    * (D-07, decisão do dono) — por isso a regra recebe apenas origem e destino,
    * nunca o papel; a tarefa criada cai na Agenda do vendedor responsável e a
-   * permissão de criar é da RLS. Entrar em "1ª venda concluída" não sugere
+   * permissão de criar é da RLS. Entrar em "Aguardando primeiro Pedido" não sugere
    * (D-08, decidido dentro da regra). Nunca mexe no quadro: o movimento
    * otimista já foi confirmado, então fechar a janela não desfaz nada. O nome
    * vem do cartão em memória (nenhuma leitura nova).

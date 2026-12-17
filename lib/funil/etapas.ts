@@ -18,7 +18,7 @@ export const ETAPAS = [
   { key: "aguardando_feedback", label: "Aguardando feedback da reunião" },
   { key: "aguardando_aprovacao", label: "Aguardando aprovação final do cliente/comitê" },
   { key: "em_cadastro_produto", label: "Em cadastro de produto" },
-  { key: "primeira_venda", label: "1ª venda concluída" },
+  { key: "primeira_venda", label: "Aguardando primeiro Pedido" },
 ] as const
 
 export type EtapaKey = (typeof ETAPAS)[number]["key"]
