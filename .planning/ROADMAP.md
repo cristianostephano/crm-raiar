@@ -273,7 +273,7 @@ Phases execute in numeric order: 31 → 32 → 33
 **Goal:** Tarefas abertas de clientes em andamento e ganhos (exceto perdidos e encerrados) aparecem na Agenda do vendedor, com ou sem data (as sem data como item de hoje pedindo uma data); o selo do menu conta as mesmas; ao mover um cartão de etapa o sistema sugere, sem obrigar, marcar uma tarefa com data — exceto ao entrar em '1ª venda concluída' (decisão do dono D-08). Sem migration, sem mexer em mover_card_funil; visitas automáticas de clientes ganhos continuam fora (D-03).
 **Requirements**: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-BADGE
 **Depends on:** Phase 33
-**Plans:** 5/6 plans executed
+**Plans:** 6/6 plans complete
 
 Plans:
 
@@ -290,7 +290,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + passos do dono ("Reunião" em Configurações, SQL agregado) e decisão antes da staging (não autônomo)
+- [x] 34-06-PLAN.md — Gate final (testes, tipos, lint, build, guardas de escopo e LGPD) + passos do dono ("Reunião" em Configurações, SQL agregado) e decisão antes da staging (não autônomo)
 
 ## Backlog
 
